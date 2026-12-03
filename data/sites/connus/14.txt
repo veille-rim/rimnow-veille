@@ -1,4 +1,6 @@
 https://hydraulique.gov.mr/
+https://hydraulique.gov.mr/index.php/ar/ap
+https://hydraulique.gov.mr/index.php/ar/int
 https://hydraulique.gov.mr/index.php/ar/node/1564
 https://hydraulique.gov.mr/index.php/ar/node/1566
 https://hydraulique.gov.mr/index.php/ar/node/1567
@@ -6,3 +8,4 @@ https://hydraulique.gov.mr/index.php/ar/node/1568
 https://hydraulique.gov.mr/index.php/ar/node/1569
 https://hydraulique.gov.mr/index.php/ar/node/1591
 https://hydraulique.gov.mr/index.php/ar/node/1592
+https://hydraulique.gov.mr/index.php/ar/nw
