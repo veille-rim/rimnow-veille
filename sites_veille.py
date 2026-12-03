@@ -96,6 +96,8 @@ STATIC = re.compile(r"\.(jpe?g|png|gif|webp|svg|pdf|docx?|xlsx?|pptx?|zip|rar|mp
 NAV = re.compile(r"/(tag|tags|category|categorie|page|author|feed|wp-json|wp-admin|wp-login|"
                  r"user|contact|search|recherche|comment|taxonomy)(/|$)|[?&](page|lang)=", re.I)
 STRATEGIE_TTL_H = 24
+STRATEGIE_VERSION = 2       # changer de version = nouveau passage de référence
+MIN_PLAN = 5                # un plan du site de moins de 5 pages ne suffit pas
 
 
 def now() -> datetime:
@@ -323,7 +325,8 @@ def decouvrir(session, base_url: str, html: str) -> dict:
             sitemap = urljoin(base_url, p)
             break
     methode = "rss" if feeds else "plan" if sitemap else "liens"
-    return {"methode": methode, "flux": feeds, "plan": sitemap, "decouvert_le": iso(now())}
+    return {"methode": methode, "flux": feeds, "plan": sitemap, "decouvert_le": iso(now()),
+            "v": STRATEGIE_VERSION}
 
 
 # --------------------------------------------------------------------------
@@ -358,13 +361,19 @@ def visiter(n: int, base: str, etat_site: dict, connus: set[str]) -> tuple[dict,
     nouveaux = []
     if not mesure["en_ligne"]:
         return mesure, nouveaux, etat_site, connus
+    if mesure.get("redirige_vers"):
+        # le domaine affiche le site d'un autre département : on ne lui attribue aucun article
+        mesure["methode"] = "aucune (redirection)"
+        return mesure, nouveaux, etat_site, connus
 
     strat = etat_site.get("strategie")
     change = False
-    if not strat or now() - from_iso(strat["decouvert_le"]) > timedelta(hours=STRATEGIE_TTL_H):
+    if (not strat or strat.get("v") != STRATEGIE_VERSION
+            or now() - from_iso(strat["decouvert_le"]) > timedelta(hours=STRATEGIE_TTL_H)):
         nouvelle = decouvrir(s, r.url, r.text)
-        change = bool(strat) and (nouvelle["methode"], nouvelle["flux"], nouvelle["plan"]) != \
-            (strat["methode"], strat["flux"], strat["plan"])
+        change = bool(strat) and ((nouvelle["methode"], nouvelle["flux"], nouvelle["plan"]) !=
+                                  (strat["methode"], strat["flux"], strat["plan"])
+                                  or strat.get("v") != STRATEGIE_VERSION)
         strat = etat_site["strategie"] = nouvelle
 
     items, ok = [], False
@@ -376,7 +385,7 @@ def visiter(n: int, base: str, etat_site: dict, connus: set[str]) -> tuple[dict,
                 ok = True
     elif strat["methode"] == "plan":
         items = parse_sitemap(s, strat["plan"])
-        ok = bool(items)
+        ok = len(items) >= MIN_PLAN
     if strat["methode"] == "liens" or not ok:
         items += liens_accueil(r.text, r.url)
     # la page d'accueil complète toujours : un article absent du flux reste repéré
