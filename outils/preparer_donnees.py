@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Calculs FIGÉS du rapport hebdomadaire (version 1.0, 03/12/2026).
+Calculs FIGÉS du rapport hebdomadaire (version 1.1, 03/12/2026).
 
 Produit donnees_semaine.json au schéma du générateur generer_rapport.js v2.0.
 Tous les chiffres viennent d'ici, identiques chaque semaine ; la partie rédigée
@@ -24,7 +24,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-VERSION = "1.0"
+VERSION = "1.1"
 UTC = timezone.utc
 DEBUT_VEILLE = datetime(2026, 11, 27, tzinfo=UTC)          # semaine 0 (cas zéro)
 MOIS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغشت",
@@ -87,11 +87,14 @@ def date_ar(d: datetime) -> str:
 
 
 def dept_de(l: dict):
-    v = l.get("dept", l.get("n"))
-    try:
-        return int(v)
-    except (TypeError, ValueError):
-        return None
+    """Numéro du département : champ "n" s'il est numérique, sinon champ "dept" s'il est numérique
+    (dans cas_zero_abonnes.jsonl, "dept" contient le nom et "n" le numéro)."""
+    for k in ("n", "dept"):
+        try:
+            return int(l.get(k))
+        except (TypeError, ValueError):
+            continue
+    return None
 
 
 # ------------------------------------------------------------------ sources
@@ -274,7 +277,7 @@ def main() -> int:
                 prev = zero.get(n)                       # semaine 1 : la référence est le cas zéro
             if prev:
                 r["abDeltaAbs"] = signe_entier(cur - prev)
-                r["abDeltaPct"] = pct(100 * (cur - prev) / prev)
+                r["abDeltaPct"] = pct(100 * (cur - prev) / prev, 2)      # hebdomadaire : 2 décimales
             else:
                 r["abDeltaAbs"] = r["abDeltaPct"] = NAQSA
             r["abCumulPct"] = pct(100 * (cur - zero[n]) / zero[n]) if zero.get(n) else NAQSA
