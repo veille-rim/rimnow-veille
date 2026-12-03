@@ -1,0 +1,179 @@
+name: Diagnostic sites ministeriels
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installer
+        run: pip install requests beautifulsoup4
+
+      - name: Tester les 30 sites
+        run: |
+          mkdir -p data
+          python - <<'PYEOF'
+          import json, re, time, warnings
+          from datetime import datetime, timezone
+          from urllib.parse import urljoin, urlparse
+          import requests
+          from bs4 import BeautifulSoup
+
+          warnings.filterwarnings("ignore")
+          SITES = {
+              "1": "https://www.primature.gov.mr", "2": "https://majessc.gov.mr",
+              "3": "https://justice.gov.mr", "4": "https://www.diplomatie.gov.mr",
+              "5": "https://defense.gov.mr", "7": "https://affairesislamiques.mr",
+              "8": "https://www.economie.gov.mr", "9": "https://www.finances.gov.mr",
+              "10": "https://mfpam.gov.mr", "11": "https://www.education.gov.mr",
+              "12": "https://mesrs.gov.mr", "13": "https://sante.gov.mr",
+              "14": "https://www.hydraulique.gov.mr", "15": "https://www.energies-petrole.gov.mr",
+              "16": "https://www.fonctionpublique.gov.mr", "17": "https://mtnima.gov.mr",
+              "18": "https://www.agriculture.gov.mr", "19": "https://mmi.gov.mr",
+              "20": "https://www.peches.gov.mr", "21": "https://elevage.gov.mr",
+              "23": "https://www.commerce.gov.mr", "24": "https://habitat.gov.mr",
+              "25": "https://transports.gov.mr", "26": "https://culture.gov.mr",
+              "27": "https://masef.gov.mr", "28": "http://www.environnement.gov.mr",
+              "29": "http://msgg.gov.mr", "30": "https://taazour.mr",
+              "31": "https://cdhahrsc.gov.mr", "32": "https://csa.gov.mr",
+          }
+          UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+                              "(KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+                "Accept-Language": "ar,fr;q=0.9"}
+          FEED_PATHS = ["/feed", "/rss.xml", "/?feed=rss2", "/index.php?format=feed&type=rss",
+                        "/fr/rss.xml", "/ar/rss.xml", "/feed/rss"]
+          MAP_PATHS = ["/sitemap.xml", "/wp-sitemap.xml", "/sitemap_index.xml"]
+          DATE_RE = re.compile(r"\b(20\d\d[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]20\d\d|"
+                               r"\d{1,2}\s+(?:janvier|février|mars|avril|mai|juin|juillet|août|septembre|"
+                               r"octobre|novembre|décembre|يناير|فبراير|مارس|أبريل|ابريل|مايو|يونيو|يوليو|"
+                               r"أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر|دجمبر)\s+20\d\d)", re.I)
+
+
+          def get(s, url):
+              t0 = time.time()
+              try:
+                  r = s.get(url, timeout=25, allow_redirects=True)
+                  tls = "ok"
+              except requests.exceptions.SSLError:
+                  try:
+                      r = s.get(url, timeout=25, allow_redirects=True, verify=False)
+                      tls = "certificat invalide"
+                  except Exception as e:
+                      return None, f"erreur: {type(e).__name__}", round(time.time() - t0, 1)
+              except Exception as e:
+                  return None, f"erreur: {type(e).__name__}", round(time.time() - t0, 1)
+              return r, tls, round(time.time() - t0, 1)
+
+
+          def is_feed(r):
+              return r is not None and r.status_code == 200 and re.search(rb"<(rss|feed|rdf:RDF)\b", r.content[:3000])
+
+
+          def diag(n, base):
+              s = requests.Session(); s.headers.update(UA)
+              res = {"n": n, "url": base}
+              r, tls, sec = get(s, base)
+              res.update(tls=tls, secondes=sec)
+              if r is None or r.status_code >= 400:
+                  res["statut"] = r.status_code if r is not None else tls
+                  res["verdict"] = "INACCESSIBLE"
+                  return res
+              res["statut"] = r.status_code
+              res["url_finale"] = r.url
+              html = r.text
+              low = html.lower()
+              res["cms"] = ("WordPress" if "wp-content" in low else "Drupal" if "drupal" in low else
+                            "Joomla" if "joomla" in low or "/media/jui/" in low else "?")
+              soup = BeautifulSoup(html, "html.parser")
+              feeds = [urljoin(r.url, l.get("href")) for l in soup.find_all("link", href=True)
+                       if "rss" in (l.get("type") or "") or "atom" in (l.get("type") or "")]
+              for p in FEED_PATHS:
+                  if len(feeds) >= 3:
+                      break
+                  u = urljoin(r.url, p)
+                  fr, _, _ = get(s, u)
+                  if is_feed(fr) and u not in feeds:
+                      feeds.append(u)
+              feeds_ok = []
+              for u in feeds[:4]:
+                  fr, _, _ = get(s, u)
+                  if is_feed(fr):
+                      items = len(re.findall(rb"<item\b|<entry\b", fr.content))
+                      dates = len(re.findall(rb"<pubDate>|<published>|<updated>|<dc:date>", fr.content))
+                      feeds_ok.append({"url": u, "articles": items, "avec_date": dates > 0})
+              res["flux_rss"] = feeds_ok
+              maps = []
+              for p in MAP_PATHS:
+                  mr, _, _ = get(s, urljoin(r.url, p))
+                  head = mr.content[:2000] if (mr is not None and mr.status_code == 200) else b""
+                  if b"<urlset" in head or b"<sitemapindex" in head:
+                      maps.append({"url": urljoin(r.url, p), "lastmod": b"<lastmod>" in mr.content})
+                      break
+              res["sitemap"] = maps
+              host = urlparse(r.url).hostname
+              links = set()
+              for a in soup.find_all("a", href=True):
+                  u = urljoin(r.url, a["href"]).split("#")[0]
+                  if urlparse(u).hostname == host and len(urlparse(u).path) > 15 and \
+                     not re.search(r"\.(jpg|png|pdf|docx?|xlsx?)$|/(tag|category|page)/", u, re.I):
+                      links.add(u)
+              res["liens_articles_accueil"] = len(links)
+              res["exemples"] = sorted(links)[:5]
+              res["dates_visibles_accueil"] = len(DATE_RE.findall(soup.get_text(" ")))
+              langs = set()
+              for a in soup.find_all("a", href=True):
+                  h = a["href"].lower()
+                  if re.search(r"(^|/)(ar|_ar)(/|$)|lang=ar", h): langs.add("ar")
+                  if re.search(r"(^|/)(fr|_fr)(/|$)|lang=fr", h): langs.add("fr")
+              res["versions_langue"] = sorted(langs)
+              if feeds_ok:
+                  res["verdict"] = "SUIVI AUTOMATIQUE (flux RSS)"
+              elif maps:
+                  res["verdict"] = "SUIVI AUTOMATIQUE (plan du site)"
+              elif len(links) >= 5:
+                  res["verdict"] = "SUIVI AUTOMATIQUE (comparaison des liens)"
+              else:
+                  res["verdict"] = "A EXAMINER"
+              return res
+
+
+          def main():
+              out = [diag(n, u) for n, u in SITES.items()]
+              now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+              json.dump({"date": now, "sites": out}, open("data/diagnostic_sites.json", "w", encoding="utf-8"),
+                        ensure_ascii=False, indent=2)
+              lines = [f"# Diagnostic des sites ministériels — {now}", "",
+                       "| N° | Site | Statut | Verdict | RSS | Plan | Liens | Dates | Langues |",
+                       "|---|---|---|---|---|---|---|---|---|"]
+              for r in out:
+                  rss = ", ".join(f"{f['articles']} art." for f in r.get("flux_rss", [])) or "-"
+                  lines.append(f"| {r['n']} | {r['url']} | {r['statut']} | {r['verdict']} | {rss} | "
+                               f"{'oui' if r.get('sitemap') else '-'} | {r.get('liens_articles_accueil', '-')} | "
+                               f"{r.get('dates_visibles_accueil', '-')} | {','.join(r.get('versions_langue', [])) or '-'} |")
+              open("data/diagnostic_sites.md", "w", encoding="utf-8").write("\n".join(lines) + "\n")
+              print("\n".join(lines))
+
+
+          main()
+          PYEOF
+
+      - name: Enregistrer le resultat
+        run: |
+          git config user.name "diagnostic-sites"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/diagnostic_sites.json data/diagnostic_sites.md
+          git diff --cached --quiet && exit 0
+          git commit -m "diagnostic sites $(date -u +%Y-%m-%dT%H:%MZ)"
+          git pull --rebase --quiet
+          git push
