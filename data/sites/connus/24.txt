@@ -1,4 +1,11 @@
+https://habitat.gov.mr/ar/node/2553
 https://habitat.gov.mr/ar/node/2558
+https://habitat.gov.mr/ar/node/2567
+https://habitat.gov.mr/ar/node/2568
+https://habitat.gov.mr/ar/node/2576
+https://habitat.gov.mr/ar/node/2577
+https://habitat.gov.mr/ar/node/2578
+https://habitat.gov.mr/ar/node/2579
 https://habitat.gov.mr/ar/node/2598
 https://habitat.gov.mr/ar/node/2599
 https://habitat.gov.mr/ar/node/2600
@@ -8,3 +15,5 @@ https://habitat.gov.mr/ar/node/2603
 https://habitat.gov.mr/ar/node/2604
 https://habitat.gov.mr/ar/node/2605
 https://habitat.gov.mr/ar/node/2606
+https://habitat.gov.mr/node/2558
+https://habitat.gov.mr/node/2562

@@ -21,6 +21,10 @@ https://taazour.mr/ar/carte-taazour/tiris-aide-pluies
 https://taazour.mr/ar/carte-taazour/trarza-logements-rosso
 https://taazour.mr/ar/delegue-general
 https://taazour.mr/ar/marches-publics
+https://taazour.mr/ar/node/17
+https://taazour.mr/ar/node/18
+https://taazour.mr/ar/node/19
+https://taazour.mr/ar/node/20
 https://taazour.mr/ar/presentation
 https://taazour.mr/ar/programmes/cheyla
 https://taazour.mr/ar/programmes/dari
