@@ -1,0 +1,31 @@
+name: Capture pages (diagnostic)
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Capturer les pages
+        run: |
+          mkdir -p data/sites/debug
+          UA="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+          for u in https://www.diplomatie.gov.mr https://www.education.gov.mr https://www.peches.gov.mr https://csa.gov.mr https://www.commerce.gov.mr https://culture.gov.mr http://www.environnement.gov.mr https://www.diplomatie.gov.mr/sitemap.xml https://www.education.gov.mr/sitemap.xml https://www.peches.gov.mr/sitemap.xml https://csa.gov.mr/sitemap.xml; do
+            f=$(echo "$u" | sed -E 's#https?://##; s#[/:]#_#g')
+            curl -sSL -m 30 -A "$UA" "$u" -o "data/sites/debug/$f.html" || true
+          done
+          ls -la data/sites/debug
+      - name: Enregistrer
+        run: |
+          git config user.name "capture-pages"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/sites/debug
+          git diff --cached --quiet && exit 0
+          git commit -m "capture pages $(date -u +%Y-%m-%dT%H:%MZ)"
+          for i in 1 2 3 4 5; do git pull --rebase --quiet && git push && exit 0; sleep 10; done
+          exit 1
