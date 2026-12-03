@@ -1,0 +1,6 @@
+# Facultatif : un mot-clé par ligne (arabe ou français). Les lignes « # » sont ignorées.
+# Le filtre ne garde qu'un titre contenant au moins un de ces mots.
+# Sans --mots-cles, toutes les dépêches de la fenêtre sont données à Claude.
+الحكومة
+الصيد
+gouvernement
