@@ -96,7 +96,7 @@ STATIC = re.compile(r"\.(jpe?g|png|gif|webp|svg|pdf|docx?|xlsx?|pptx?|zip|rar|mp
 NAV = re.compile(r"/(tag|tags|category|categorie|page|author|feed|wp-json|wp-admin|wp-login|"
                  r"user|contact|search|recherche|comment|taxonomy)(/|$)|[?&](page|lang)=", re.I)
 STRATEGIE_TTL_H = 24
-STRATEGIE_VERSION = 2       # changer de version = nouveau passage de référence
+STRATEGIE_VERSION = 3       # changer de version = nouveau passage de référence
 MIN_PLAN = 5                # un plan du site de moins de 5 pages ne suffit pas
 
 
@@ -288,7 +288,10 @@ def liens_accueil(html: str, base: str) -> list[dict]:
         p = urlparse(u)
         if (p.hostname or "").lower().removeprefix("www.") != host:
             continue
-        if len(p.path) <= 15 or STATIC.search(p.path) or NAV.search(u) or "/sites/default/files/" in p.path:
+        noeud = re.search(r"(^|/|=)node/\d+", p.path + "?" + p.query)
+        if not noeud and len(p.path) + len(p.query) <= 15:
+            continue
+        if STATIC.search(p.path) or NAV.search(u) or "/sites/default/files/" in p.path:
             continue
         k = norm_url(u)
         if k in seen:
@@ -348,8 +351,17 @@ def visiter(n: int, base: str, etat_site: dict, connus: set[str]) -> tuple[dict,
     r, err, sec = http_get(s, base)
     host = urlparse(base).hostname
     mesure = {"n": n, "t": iso(t), "url": base, "secondes": sec}
+    if r is not None and r.status_code < 400:
+        m = re.search(r"""<meta[^>]+http-equiv=["']?refresh["']?[^>]+url=([^"'>\s]+)""", r.text[:3000], re.I)
+        if m:
+            r2, err2, sec2 = http_get(s, urljoin(r.url, m.group(1)))
+            if r2 is not None:
+                r, err, sec = r2, err2, round(sec + sec2, 2)
     if r is None:
         mesure.update(en_ligne=False, code=None, erreur=err)
+    elif r.status_code < 400 and len(r.content) < 30000 and re.search(
+            r"<title>[^<]*(maintenance|صيانة|en travaux|under construction)", r.text[:5000], re.I):
+        mesure.update(en_ligne=False, code=r.status_code, erreur="page de maintenance")
     else:
         mesure.update(code=r.status_code, en_ligne=r.status_code < 400, erreur=err)
         fh = (urlparse(r.url).hostname or "").lower().removeprefix("www.")
