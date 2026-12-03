@@ -32,6 +32,17 @@ https://finances.gov.mr/fr/node/891
 https://finances.gov.mr/fr/node/894
 https://finances.gov.mr/fr/node/899
 https://finances.gov.mr/fr/node/900
+https://finances.gov.mr/index.php/ar/node/28
+https://finances.gov.mr/index.php/ar/node/29
+https://finances.gov.mr/index.php/ar/node/30
 https://finances.gov.mr/index.php/ar/node/36
 https://finances.gov.mr/index.php/ar/node/37
 https://finances.gov.mr/index.php/ar/node/41
+https://finances.gov.mr/index.php/ar/node/875
+https://finances.gov.mr/index.php/ar/node/876
+https://finances.gov.mr/index.php/ar/node/881
+https://finances.gov.mr/index.php/ar/node/886
+https://finances.gov.mr/index.php/ar/node/892
+https://finances.gov.mr/index.php/ar/node/893
+https://finances.gov.mr/index.php/ar/node/894
+https://finances.gov.mr/index.php/ar/node/900
