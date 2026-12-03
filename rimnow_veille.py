@@ -110,6 +110,19 @@ def parse_age(text: str) -> int | None:
     return None
 
 
+def age_precision(text: str | None) -> int:
+    """Précision (en secondes) d'un âge affiché : « منذ 10 دقائق » -> 60,
+    « منذ 3 ساعات » -> 3600, « منذ يوم » -> 86400. Inconnu -> 86400."""
+    t = re.sub(r"^[\s\W_]+|[\s\W_]+$", "", (text or "").translate(AR_DIGITS))
+    m = AGE_AR.match(t)
+    if m:
+        secs = _unit_ar(m.group("unit"))
+    else:
+        m = AGE_FR.match(t)
+        secs = _unit_fr(m.group("unit")) if m else None
+    return max(secs, 60) if secs is not None else 86400
+
+
 # --------------------------------------------------------------------------
 # Analyse d'une page : un lien suivi, dans l'ordre du document, d'un âge relatif
 # --------------------------------------------------------------------------
@@ -276,6 +289,7 @@ def collect_feed(session, lang, first_url, page_tpl, known_urls, known_titles,
                 "vu_le": iso(fetched_at),
                 "publie_vers": iso(fetched_at - timedelta(seconds=it["age_s"])),
                 "age_affiche": it.get("age_txt"),
+                "precision_min": age_precision(it.get("age_txt")) // 60,
             })
             count += 1
         info["nouvelles"] += count
@@ -329,130 +343,3 @@ def cmd_collecter(args) -> int:
 
     STATE.write_text(json.dumps({"derniere_collecte": iso(now), "fils": infos},
                                 ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    errors = {k: v["erreur"] for k, v in infos.items() if v["erreur"]}
-    print(f"{len(all_new)} nouvelles dépêches.", ("ERREURS : " + json.dumps(errors, ensure_ascii=False)) if errors else "")
-    return 2 if errors else 0
-
-
-# --------------------------------------------------------------------------
-# nouvelles
-# --------------------------------------------------------------------------
-def load_referentiel(path: str) -> list[tuple[str, list[str]]]:
-    """Accepte une liste de départements, un dict {clé: dept} ou {"departements": [...]}.
-    Chaque département porte "n" (numéro) et "mots" (liste ou chaîne séparée par , ou ;)."""
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
-    if isinstance(data, dict):
-        for key in ("departements", "départements", "depts", "items"):
-            if isinstance(data.get(key), list):
-                data = data[key]
-                break
-        else:
-            data = [dict(v, n=v.get("n", k)) if isinstance(v, dict) else {"n": k, "mots": v}
-                    for k, v in data.items()]
-    out = []
-    for d in data:
-        if not isinstance(d, dict):
-            continue
-        mots = d.get("mots") or []
-        if isinstance(mots, str):
-            mots = re.split(r"[,;\n]", mots)
-        mots = [normalize(m) for m in mots if isinstance(m, str) and normalize(m)]
-        if mots:
-            out.append((str(d.get("n", "?")), mots))
-    if not out:
-        raise SystemExit(f"Référentiel illisible ou vide : {path}")
-    return out
-
-
-def contains(norm_title: str, word: str) -> bool:
-    """Mot court : mot entier (en arabe, préfixes و ف ب ك ل ال admis) ; sinon sous-chaîne."""
-    if len(word) > 4:
-        return word in norm_title
-    prefix = r"(?:[وفبكل]?(?:ال)?)" if re.search(r"[\u0600-\u06FF]", word) else ""
-    return re.search(rf"(?<!\w){prefix}{re.escape(word)}(?!\w)", norm_title) is not None
-
-
-def cmd_nouvelles(args) -> int:
-    now = datetime.now(UTC)
-    raw = (args.apres or "").strip()
-    after = from_iso(raw) if raw else now - timedelta(hours=args.par_defaut_heures)
-    items = load_items(since_days=(now - after).days + 2)
-    state = json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
-
-    alerts = []
-    last = state.get("derniere_collecte")
-    if not last:
-        alerts.append("aucune collecte enregistrée")
-    elif now - from_iso(last) > timedelta(minutes=args.alerte_minutes):
-        alerts.append(f"dernière collecte le {last} : le collecteur GitHub est peut-être arrêté")
-    for lang, info in (state.get("fils") or {}).items():
-        if info.get("tronquee"):
-            alerts.append(f"fil {lang} : dernière collecte tronquée")
-        if info.get("erreur"):
-            alerts.append(f"fil {lang} : {info['erreur']}")
-    oldest = min((from_iso(i["vu_le"]) for i in load_items()), default=None)
-    if oldest and after < oldest:
-        alerts.append(f"curseur {iso(after)} plus ancien que les données conservées ({iso(oldest)})")
-
-    sel = [i for i in items if from_iso(i["vu_le"]) > after]
-    curseur = max((i["vu_le"] for i in items), default=None)
-    curseur = max(curseur, iso(after)) if curseur else iso(after)
-
-    excl = {normalize(s) for s in (args.exclure or "").split(",") if s.strip()}
-    sel = [i for i in sel if normalize(i.get("source") or "") not in excl]
-    total = len(sel)
-
-    rows = []
-    if args.referentiel:
-        ref = load_referentiel(args.referentiel)
-        always = [normalize(w) for w in TOUJOURS]
-        for it in sel:
-            t = normalize(it["titre"])
-            depts = [n for n, mots in ref if any(contains(t, w) for w in mots)]
-            regle = any(contains(t, w) for w in always)
-            if depts or regle:
-                rows.append((it, depts + (["règle"] if regle else [])))
-    else:
-        rows = [(it, []) for it in sel]
-
-    print(f"CURSEUR_SUIVANT: {curseur}")
-    print(f"PERIODE: après {iso(after)} jusqu'à {curseur}")
-    print(f"DEPECHES_NOUVELLES: {total} (sources exclues retirées)")
-    print(f"RETENUES: {len(rows)}" + (" (contenant au moins un mot du référentiel ou d'une règle)" if args.referentiel else ""))
-    print("ALERTE: " + " ; ".join(alerts) if alerts else "ALERTE: aucune")
-    print()
-    for it, depts in sorted(rows, key=lambda r: r[0]["vu_le"]):
-        tag = ",".join(depts) if depts else "-"
-        print(f"[{tag}] {it.get('source') or '?'} | {it['titre']} | {it['url']}")
-    return 0
-
-
-# --------------------------------------------------------------------------
-def main(argv=None) -> int:
-    p = argparse.ArgumentParser(description=__doc__,
-                                formatter_class=argparse.RawDescriptionHelpFormatter)
-    sub = p.add_subparsers(dest="cmd", required=True)
-
-    c = sub.add_parser("collecter")
-    c.add_argument("--max-pages", type=int, default=60)
-    c.add_argument("--marge-heures", type=float, default=2.0)
-    c.add_argument("--premiere-fois-heures", type=float, default=12.0)
-    c.add_argument("--min-items", type=int, default=20)
-    c.add_argument("--pause", type=float, default=1.5)
-    c.add_argument("--retention-jours", type=int, default=10)
-    c.set_defaults(func=cmd_collecter)
-
-    n = sub.add_parser("nouvelles")
-    n.add_argument("--apres", help="curseur du passage précédent (ISO, UTC) ; vide = 6 h")
-    n.add_argument("--par-defaut-heures", type=float, default=6.0)
-    n.add_argument("--referentiel", help="referentiel.json (départements avec n et mots)")
-    n.add_argument("--exclure", help="sources à exclure, séparées par des virgules")
-    n.add_argument("--alerte-minutes", type=int, default=90)
-    n.set_defaults(func=cmd_nouvelles)
-
-    args = p.parse_args(argv)
-    return args.func(args)
-
-
-if __name__ == "__main__":
-    sys.exit(main())
