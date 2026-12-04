@@ -1,9 +1,9 @@
 // Générateur du rapport hebdomadaire arabe : lit donnees_semaine.json, émet le .docx (seul livrable).
 // Usage : node generer_rapport.js <donnees.json> <sortie.docx>
-// VERSION FIGÉE 3.5 (04/12/2026 ; 3.5 : plus aucun marqueur d'enchâssement, sens de lecture laissé à l'algorithme standard ; 3.4 : sens de lecture des chiffres en gras dans les phrases (Word) ; 3.3 : référence « 0001/المرصد », chiffres latins imposés ; 3.1 : interlignes de la page de garde, tableaux insécables ; 3.2 : résumé exécutif en paragraphes, comme au n°0) : mise en page du rapport n°0 (en-tête officiel du Conseiller, couleurs, bandeaux),
+// VERSION FIGÉE 3.6 (04/12/2026 ; 3.6 : formulations variées du résumé, « بلغ » une seule fois ; 3.5 : plus aucun marqueur d'enchâssement, sens de lecture laissé à l'algorithme standard ; 3.4 : sens de lecture des chiffres en gras dans les phrases (Word) ; 3.3 : référence « 0001/المرصد », chiffres latins imposés ; 3.1 : interlignes de la page de garde, tableaux insécables ; 3.2 : résumé exécutif en paragraphes, comme au n°0) : mise en page du rapport n°0 (en-tête officiel du Conseiller, couleurs, bandeaux),
 // numérotation propre 0001, rubriques nouvelles en sarcelle. Ne pas modifier pendant la production d'un rapport.
 // Toute évolution = nouvelle version datée, décidée hors production.
-const GENERATEUR_VERSION = '3.5';
+const GENERATEUR_VERSION = '3.6';
 const fs = require('fs');
 const path = require('path');
 const {
@@ -172,31 +172,67 @@ const MANQUE = x => x === 'ناقصة' || x === 'غ.م' || x === undefined || x 
 // Une phrase = liste de morceaux : texte ordinaire, ou { b: valeur } en gras.
 const B = x => ({ b: x });
 const prec = NUM === 1 ? 'في حالة الانطلاق (العدد صفر)' : 'في الأسبوع السابق';
-const ecart = e => [B(e.dabs), ...(MANQUE(e.dpct) ? [] : ['، بنسبة ', B(e.dpct)])];
-function phraseEvo(e) {
-  if (e.cle === 'final') {
-    if (MANQUE(e.S)) return ['ولا يتوفر بعدُ قياس نهائي للتفاعلات، إذ يُقاس بعد ستة أيام على الأقل من النشر.'];
-    if (MANQUE(e.S1)) return ['وبلغ ' + e.libelle + ' ', B(e.S), '، ولا يتوفر للأسبوع الذي قبله قياس يُقارن به.'];
-    return ['وبلغ ' + e.libelle + ' ', B(e.S), '، مقابل ', B(e.S1), ' للأسبوع الذي قبله، أي بتغيّر قدره ', ...ecart(e), '.'];
-  }
-  if (MANQUE(e.S)) return ['ولم يكتمل قياس ' + e.libelle + ' هذا الأسبوع.'];
-  if (MANQUE(e.S1)) return ['وبلغ ' + e.libelle + ' ', B(e.S), '، ولا يتوفر ' + prec + ' قياس يُقارن به.'];
-  return ['وبلغ ' + e.libelle + ' ', B(e.S), '، مقابل ', B(e.S1), ' ' + prec + '، أي بتغيّر قدره ', ...ecart(e), '.'];
+const ecart = (e, k = 0) => [B(e.dabs), ...(MANQUE(e.dpct) ? [] : [k % 2 ? '، أي ' : '، بنسبة ', B(e.dpct)])];
+// Formules de comparaison en rotation, pour ne pas répéter « مقابل … أي بتغيّر قدره » à chaque phrase.
+let nComp = 0;
+const compare = (e, ref) => { const k = nComp++ % 4; return [
+  ['، مقابل ', B(e.S1), ' ' + ref + '، أي بتغيّر قدره ', ...ecart(e, k), '.'],
+  ['، بعد أن كان ', B(e.S1), ' ' + ref + '، بفارق ', ...ecart(e, k), '.'],
+  ['، وكان ', B(e.S1), ' ' + ref + '؛ والفارق ', ...ecart(e, k), '.'],
+  ['، قياسا إلى ', B(e.S1), ' ' + ref + '، بتغيّر قدره ', ...ecart(e, k), '.']][k]; };
+// Formulations variées et figées (une par indicateur) : le verbe « بلغ » n'est employé qu'une fois. Le nombre suit
+// toujours son nom (« ما عدده … ») pour éviter tout accord du nom avec le nombre. Aucun mot d'appréciation.
+const SUJET = {     // indicateur -> [début de phrase, nom court pour la phrase « pas de comparaison »]
+  abonnes: ['بلغ مجموع متابعي الصفحات القطاعية على فيسبوك عند إغلاق الأسبوع ', 'المتابعين'],
+  posts:   ['وأحصى الرصد من منشورات هذه الصفحات خلال الأسبوع ما عدده ', 'المنشورات'],
+  prov:    ['ووصل إجمالي تفاعلاتها المؤقتة، مقيسة عند إغلاق الأسبوع، إلى ', 'التفاعلات المؤقتة'],
+  sites:   ['ونشرت المواقع الإلكترونية للقطاعات خلال الأسبوع ما عدده ', 'منشورات المواقع'],
+  couv:    ['وسُجّل على المواقع الإخبارية الموريتانية الخاصة ما عدده ', 'التغطيات'],
+};
+const SUITE = { sites: ' من المنشورات الجديدة', couv: ' من التغطيات المتعلقة بالقطاعات' };
+const INCOMPLET = {
+  abonnes: 'لم يكتمل هذا الأسبوع قياس متابعي الصفحات القطاعية على فيسبوك.',
+  posts: 'لم يكتمل هذا الأسبوع قياس منشورات الصفحات القطاعية على فيسبوك.',
+  prov: 'ولم يكتمل قياس التفاعلات المؤقتة عند إغلاق الأسبوع.',
+  sites: 'لم يكتمل هذا الأسبوع قياس المنشورات الجديدة على المواقع الإلكترونية للقطاعات.',
+  couv: 'ولم يكتمل قياس التغطيات على المواقع الإخبارية الموريتانية الخاصة.',
+};
+const lam = w => w.startsWith('ال') ? 'لل' + w.slice(2) : 'ل' + w;   // لـ + المنشورات -> للمنشورات
+const etListe = l => l.length < 2 ? (l[0] || '') : l.slice(0, -1).join('، ') + ' و' + l[l.length - 1];
+function groupeEvo(cles) {
+  const ph = [], sansComp = [], fin = [];
+  cles.filter(k => EVO[k]).forEach(k => {
+    const e = EVO[k];
+    if (k === 'final') {
+      fin.push(MANQUE(e.S) ? ['أما القياس النهائي للتفاعلات، فلا يتوفر بعدُ، إذ يُجرى بعد ستة أيام على الأقل من النشر.']
+        : MANQUE(e.S1) ? ['وسجّل القياس النهائي لتفاعلات الأسبوع السابق ', B(e.S), '، دون قياس للأسبوع الذي قبله يُقارن به.']
+        : ['وسجّل القياس النهائي لتفاعلات الأسبوع السابق ', B(e.S), ...compare(e, 'للأسبوع الذي قبله')]);
+      return;
+    }
+    if (MANQUE(e.S)) { ph.push([INCOMPLET[k]]); return; }
+    const deb = [SUJET[k][0], B(e.S), SUITE[k] || ''];
+    if (MANQUE(e.S1)) { ph.push([...deb, '.']); sansComp.push(SUJET[k][1]); }
+    else ph.push([...deb, ...compare(e, prec)]);
+  });
+  if (sansComp.length) ph.push(['ولا يتوفر ' + prec + ' قياس يُقارن به ' + lam(etListe(sansComp)) + '.']);
+  return [...ph, ...fin];
 }
 function paragraphe(phrases) {                      // la première phrase perd son « و » initial
   const runs = [];
   phrases.forEach((ph, i) => {
     if (i === 0 && typeof ph[0] === 'string') ph = [ph[0].replace(/^و/, ''), ...ph.slice(1)];
     if (i > 0) runs.push(run(' ', { color: TEXT }));
-    ph.forEach(m => runs.push(typeof m === 'string' ? run(m, { color: TEXT }) : run(String(m.b), { color: NAVY, bold: true, inline: true })));
+    ph.forEach(m => runs.push(typeof m === 'string' ? run(m, { color: TEXT }) : run(String(m.b), { color: NAVY, bold: true })));
   });
   return P(runs, { after: 160, line: 400 });
 }
 const EVO = Object.fromEntries((D.evolution || []).map(e => [e.cle, e]));
-const groupe = cles => cles.filter(k => EVO[k]).map(k => phraseEvo(EVO[k]));
-const g1 = groupe(['abonnes', 'posts', 'prov', 'final']);
-const g2 = groupe(['sites', 'couv']);
-const g3 = (D.structure || []).filter(e => !MANQUE(e.valeur)).map(e => ['وبلغ ' + e.libelle + ' ', B(e.valeur), '.']);
+const g1 = groupeEvo(['abonnes', 'posts', 'prov', 'final']);
+const g2 = groupeEvo(['sites', 'couv']);
+// Indicateurs structurels : une seule phrase énumérative, sans verbe répété.
+const st = (D.structure || []).filter(e => !MANQUE(e.valeur));
+const g3 = st.length ? [['على المستوى الهيكلي، جاءت المؤشرات على النحو الآتي: ',
+  ...st.flatMap((e, i) => [(i ? '؛ ' : '') + e.libelle.replace(/^عدد /, '') + ': ', B(e.valeur)]), '.']] : [];
 [g1, g2, g3].forEach(g => { if (g.length) c.push(paragraphe(g)); });
 (D.synthese || []).forEach(t => c.push(P(t, { color: TEXT, after: 160, line: 400 })));
 
