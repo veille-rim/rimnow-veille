@@ -1,9 +1,9 @@
 // Générateur du rapport hebdomadaire arabe : lit donnees_semaine.json, émet le .docx (seul livrable).
 // Usage : node generer_rapport.js <donnees.json> <sortie.docx>
-// VERSION FIGÉE 3.1 (04/12/2026 ; 3.1 : interlignes de la page de garde, tableaux insécables) : mise en page du rapport n°0 (en-tête officiel du Conseiller, couleurs, bandeaux),
+// VERSION FIGÉE 3.2 (04/12/2026 ; 3.1 : interlignes de la page de garde, tableaux insécables ; 3.2 : résumé exécutif en paragraphes, comme au n°0) : mise en page du rapport n°0 (en-tête officiel du Conseiller, couleurs, bandeaux),
 // numérotation propre 0001, rubriques nouvelles en sarcelle. Ne pas modifier pendant la production d'un rapport.
 // Toute évolution = nouvelle version datée, décidée hors production.
-const GENERATEUR_VERSION = '3.1';
+const GENERATEUR_VERSION = '3.2';
 const fs = require('fs');
 const path = require('path');
 const {
@@ -177,23 +177,37 @@ c.push(gap(200));
 // ---------------------------------------------------------------- Résumé exécutif (narratif)
 c.push(...H1('أولا: الملخص التنفيذي'));
 const MANQUE = x => x === 'ناقصة' || x === 'غ.م' || x === undefined || x === null || x === '';
-const ecart = e => e.dabs + (MANQUE(e.dpct) ? '' : '، بنسبة ' + e.dpct);
+// Résumé exécutif au format du rapport n°0 : paragraphes continus, justifiés, non numérotés, chiffres clés en gras.
+// Une phrase = liste de morceaux : texte ordinaire, ou { b: valeur } en gras.
+const B = x => ({ b: x });
 const prec = NUM === 1 ? 'في حالة الانطلاق (العدد صفر)' : 'في الأسبوع السابق';
-(D.evolution || []).forEach(e => {
+const ecart = e => [B(e.dabs), ...(MANQUE(e.dpct) ? [] : ['، بنسبة ', B(e.dpct)])];
+function phraseEvo(e) {
   if (e.cle === 'final') {
-    if (MANQUE(e.S)) c.push(N('لا يتوفر بعدُ قياس نهائي للتفاعلات، إذ يُقاس بعد ستة أيام على الأقل من النشر.'));
-    else if (MANQUE(e.S1)) c.push(N('بلغ ' + e.libelle + ' ' + e.S + '، ولا يتوفر للأسبوع الذي قبله قياس يُقارن به.'));
-    else c.push(N('بلغ ' + e.libelle + ' ' + e.S + '، مقابل ' + e.S1 + ' للأسبوع الذي قبله، أي بتغيّر قدره ' + ecart(e) + '.'));
-  } else if (MANQUE(e.S)) {
-    c.push(N('لم يكتمل قياس ' + e.libelle + ' هذا الأسبوع.'));
-  } else if (MANQUE(e.S1)) {
-    c.push(N('بلغ ' + e.libelle + ' ' + e.S + '، ولا يتوفر ' + prec + ' قياس يُقارن به.'));
-  } else {
-    c.push(N('بلغ ' + e.libelle + ' ' + e.S + '، مقابل ' + e.S1 + ' ' + prec + '، أي بتغيّر قدره ' + ecart(e) + '.'));
+    if (MANQUE(e.S)) return ['ولا يتوفر بعدُ قياس نهائي للتفاعلات، إذ يُقاس بعد ستة أيام على الأقل من النشر.'];
+    if (MANQUE(e.S1)) return ['وبلغ ' + e.libelle + ' ', B(e.S), '، ولا يتوفر للأسبوع الذي قبله قياس يُقارن به.'];
+    return ['وبلغ ' + e.libelle + ' ', B(e.S), '، مقابل ', B(e.S1), ' للأسبوع الذي قبله، أي بتغيّر قدره ', ...ecart(e), '.'];
   }
-});
-(D.structure || []).forEach(e => { if (!MANQUE(e.valeur)) c.push(N('بلغ ' + e.libelle + ' ' + e.valeur + '.')); });
-(D.synthese || []).forEach(s => c.push(N(s)));
+  if (MANQUE(e.S)) return ['ولم يكتمل قياس ' + e.libelle + ' هذا الأسبوع.'];
+  if (MANQUE(e.S1)) return ['وبلغ ' + e.libelle + ' ', B(e.S), '، ولا يتوفر ' + prec + ' قياس يُقارن به.'];
+  return ['وبلغ ' + e.libelle + ' ', B(e.S), '، مقابل ', B(e.S1), ' ' + prec + '، أي بتغيّر قدره ', ...ecart(e), '.'];
+}
+function paragraphe(phrases) {                      // la première phrase perd son « و » initial
+  const runs = [];
+  phrases.forEach((ph, i) => {
+    if (i === 0 && typeof ph[0] === 'string') ph = [ph[0].replace(/^و/, ''), ...ph.slice(1)];
+    if (i > 0) runs.push(run(' ', { color: TEXT }));
+    ph.forEach(m => runs.push(typeof m === 'string' ? run(m, { color: TEXT }) : run(String(m.b), { color: NAVY, bold: true })));
+  });
+  return P(runs, { after: 160, line: 400 });
+}
+const EVO = Object.fromEntries((D.evolution || []).map(e => [e.cle, e]));
+const groupe = cles => cles.filter(k => EVO[k]).map(k => phraseEvo(EVO[k]));
+const g1 = groupe(['abonnes', 'posts', 'prov', 'final']);
+const g2 = groupe(['sites', 'couv']);
+const g3 = (D.structure || []).filter(e => !MANQUE(e.valeur)).map(e => ['وبلغ ' + e.libelle + ' ', B(e.valeur), '.']);
+[g1, g2, g3].forEach(g => { if (g.length) c.push(paragraphe(g)); });
+(D.synthese || []).forEach(t => c.push(P(t, { color: TEXT, after: 160, line: 400 })));
 
 // ---------------------------------------------------------------- Tableau comparatif
 c.push(pageBreak());
