@@ -1,8 +1,8 @@
 // Générateur du rapport hebdomadaire arabe : lit donnees_semaine.json, émet le .docx
 // Usage : node generer_rapport.js <donnees.json> <sortie.docx>
-// VERSION FIGÉE 2.1 (04/12/2026, ligne « إعجابات الصفحة » retirée ; signes + et % placés selon l'usage arabe) : ne pas modifier pendant la production d'un rapport.
+// VERSION FIGÉE 2.2 (04/12/2026, relecture du rapport n°1 : résumé exécutif comparatif, terminologie, feuille de route) : ne pas modifier pendant la production d'un rapport.
 // Toute évolution = nouvelle version datée, décidée hors production, et mentionnée en annexe.
-const GENERATEUR_VERSION = '2.1';
+const GENERATEUR_VERSION = '2.2';
 const fs = require('fs');
 const {
   Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType,
@@ -92,19 +92,38 @@ c.push(P('التقرير الأسبوعي لرصد الحضور الرقمي ا�
 c.push(P('العدد ' + v(D.numero), { size: H1, bold: true, align: AlignmentType.CENTER, after: 20, line: 520 }));
 c.push(P('الفترة من ' + v(D.du) + ' إلى ' + v(D.au), { size: H2, align: AlignmentType.CENTER, after: 160, line: 420 }));
 c.push(P('إعداد: محمد المشري الرباني، المستشار الفني المكلف بالاتصال بديوان معالي وزير التحول الرقمي وعصرنة الإدارة', { size: SMALL, align: AlignmentType.CENTER, after: 200, line: 360 }));
-c.push(box(['مسوّدة للمراجعة', 'هذه مسوّدة أولية، أُعدّت آليا من بيانات الأسبوع، للمراجعة والمصادقة قبل الإرسال. تُدقَّق أرقامها وصياغتها قبل اعتمادها.'], WARN));
+c.push(box(['مسوّدة للمراجعة', 'هذه مسوّدة للمراجعة والمصادقة قبل الإرسال. تُدقَّق أرقامها وصياغتها قبل اعتمادها.'], WARN));
 c.push(gap());
 c.push(table([3000, 6638], null, [
   ['الفترة المرجعية', 'من ' + v(D.du) + ' إلى ' + v(D.au)],
   ['تاريخ حصر البيانات', v(D.حصر || D.au)],
-  ['تاريخ الإرسال', 'يوم الجمعة، عبر البريد الإلكتروني'],
-  ['الجهة المرسل إليها', 'وزير التحول الرقمي وعصرنة الإدارة؛ وخلية المستشارين المكلفين بالاتصال'],
-  ['التصنيف', 'توزيع محدود'],
+  ['تاريخ الإرسال', 'يوم الجمعة، عبر البريد الإلكتروني وواتساب، ويوم الاثنين عبر السلم الإداري'],
+  ['الجهة المرسل إليها', 'وزير التحول الرقمي وعصرنة الإدارة'],
 ], { boldFirst: true, fillFirst: true }));
 
 // ---------------------------------------------------------------- Synthèse
 c.push(pageBreak());
-c.push(H('أولا: الخلاصة', 1));
+c.push(H('أولا: الملخص التنفيذي', 1));
+// Faits chiffrés du résumé exécutif, rédigés ici à partir des calculs (aucun tableau : le résumé reste narratif).
+const MANQUE = x => x === 'ناقصة' || x === 'غ.م' || x === undefined || x === null || x === '';
+const ecart = e => e.dabs + (MANQUE(e.dpct) ? '' : '، بنسبة ' + e.dpct);
+const prec = D.numero === '1' ? 'في حالة الانطلاق (العدد صفر)' : 'في الأسبوع السابق';
+(D.evolution || []).forEach(e => {
+  if (e.cle === 'final') {
+    if (MANQUE(e.S)) c.push(N('لا يتوفر بعدُ قياس نهائي للتفاعلات، إذ يُقاس بعد ستة أيام على الأقل من النشر.'));
+    else if (MANQUE(e.S1)) c.push(N('بلغ ' + e.libelle + ' ' + e.S + '، ولا يتوفر للأسبوع الذي قبله قياس يُقارن به.'));
+    else c.push(N('بلغ ' + e.libelle + ' ' + e.S + '، مقابل ' + e.S1 + ' للأسبوع الذي قبله، أي بتغيّر قدره ' + ecart(e) + '.'));
+  } else if (MANQUE(e.S)) {
+    c.push(N('لم يكتمل قياس ' + e.libelle.replace(/^عدد /, 'عدد ') + ' هذا الأسبوع.'));
+  } else if (MANQUE(e.S1)) {
+    c.push(N('بلغ ' + e.libelle + ' ' + e.S + '، ولا يتوفر ' + prec + ' قياس يُقارن به.'));
+  } else {
+    c.push(N('بلغ ' + e.libelle + ' ' + e.S + '، مقابل ' + e.S1 + ' ' + prec + '، أي بتغيّر قدره ' + ecart(e) + '.'));
+  }
+});
+(D.structure || []).forEach(e => {
+  c.push(N(MANQUE(e.valeur) ? 'لم يُقَس هذا الأسبوع ' + e.libelle + '.' : 'بلغ ' + e.libelle + ' ' + e.valeur + '.'));
+});
 (D.synthese || []).forEach(s => c.push(N(s)));
 
 // ---------------------------------------------------------------- Tableau comparatif
@@ -113,9 +132,9 @@ const crows = depts.map(d => [String(d.n), d.nom, v(d.abonnes), v(d.abDeltaPct),
   v(d.interactions), v(d.taux), v(d.tauxPrecConsolide), v(d.couvertures)]);
 c.push(table([520, 1938, 1000, 900, 750, 750, 900, 900, 1000, 980],
   ['م', 'القطاع', 'المتابعون على فيسبوك', 'التغير الأسبوعي للمتابعين', 'منشورات فيسبوك', 'منشورات الموقع',
-    'إجمالي التفاعلات (مؤقت)', 'وسيط نسبة التفاعل (مؤقت)', 'وسيط نسبة التفاعل للأسبوع السابق (نهائي)', 'منشورات الإعلام الإلكتروني الخاص'],
+    'إجمالي التفاعلات (مؤقت)', 'وسيط نسبة التفاعل (مؤقت)', 'وسيط نسبة التفاعل للأسبوع السابق (نهائي)', 'التغطيات على المواقع الإخبارية الموريتانية الخاصة'],
   crows, { centerFrom: 2, size: 18, headSize: 16 }));
-c.push(SRC('المصدر: الصفحات الرسمية على فيسبوك، والمواقع الإلكترونية للقطاعات، ومنصة «موريتانيا الآن». '
+c.push(SRC('المصدر: الصفحات الرسمية على فيسبوك، والمواقع الإلكترونية للقطاعات، والمواقع الإخبارية الموريتانية الخاصة. '
   + 'القيم «المؤقتة» مقيسة لحظة إغلاق الأسبوع (الجمعة 00:00)؛ والقيم «النهائية» مقيسة بعد ستة أيام على الأقل من النشر، وهي المعتمدة في المقارنة بين الأسابيع. '
   + 'في غياب أهداف اتصالية معلنة، يقارن هذا الجدول دون أن يرتّب.'));
 
@@ -123,7 +142,7 @@ c.push(SRC('المصدر: الصفحات الرسمية على فيسبوك، و
 c.push(H('ثالثا: بطاقات القطاعات', 1));
 depts.forEach((d, idx) => {
   if (idx > 0 && idx % 2 === 0) c.push(pageBreak());
-  c.push(H('بطاقة: ' + d.nom, 2));
+  c.push(H('بطاقة ' + d.nom, 2));
   const rows = [
     ['أ. الجمهور', 'عدد المتابعين', v(d.abonnes), v(d.abDeltaAbs) + ' (' + v(d.abDeltaPct) + ')', v(d.abCumulPct)],
     ['ب. الإنتاج', 'عدد منشورات الأسبوع على فيسبوك', v(d.nbPosts), NA, NA],
@@ -137,16 +156,13 @@ depts.forEach((d, idx) => {
     ['', 'وسيط نسبة التفاعل', v(d.taux), NA, NA],
     ['ج. مكرر: التفاعل (الأسبوع السابق، نهائي)', 'إجمالي التفاعلات', v(d.interactionsPrecConsolide), NA, NA],
     ['', 'وسيط نسبة التفاعل', v(d.tauxPrecConsolide), v(d.tauxConsolideDelta || NA), NA],
-    ['د. التجاوب', 'أسئلة المواطنين والرد عليها', v(d.reactivite), NA, NA],
-    ['ه. الإعلام الإلكتروني الخاص', 'عدد المنشورات في الإعلام الإلكتروني الخاص', v(d.couvertures), NA, NA],
+    ['د. التجاوب', 'أسئلة المواطنين في التعليقات والرد عليها', v(d.reactivite), NA, NA],
+    ['ه. المواقع الإخبارية الموريتانية الخاصة', 'التغطيات على المواقع الإخبارية الموريتانية الخاصة', v(d.couvertures), NA, NA],
     ['و. الموقع الإلكتروني', 'نسبة إتاحة الموقع (كل الساعات / أوقات الذروة)', v(d.dispoGlobale) + ' / ' + v(d.dispoPointe), NA, NA],
   ];
   c.push(table([1900, 3138, 1500, 1700, 1400], ['المحور', 'المؤشر', 'القيمة', 'التغيّر الأسبوعي', 'التغير التراكمي منذ 27/11'],
     rows, { boldFirst: true, fillFirst: true, centerFrom: 2, size: 22, shadeRows: [11, 12] }));
-  if (d.siteTitres && d.siteTitres.length) {
-    c.push(P([run('المنشورات الجديدة على الموقع: ', { bold: true, color: NAVY }), run(d.siteTitres.join('؛ '))], { size: SMALL, after: 60 }));
-  }
-  if (d.constat) c.push(P([run('ز. المعاينة: ', { bold: true, color: NAVY }), run(d.constat)]));
+  if (d.constat) c.push(P([run('في المجمل، ', { bold: true, color: NAVY }), run(d.constat)]));
 });
 
 // ---------------------------------------------------------------- Annexe 1 : disponibilité des sites
@@ -166,7 +182,7 @@ if (drows.length) {
 } else {
   c.push(P('بيانات الإتاحة: ناقصة.', { size: SMALL }));
 }
-c.push(SRC('المصدر: قياسات آلية ساعية لصفحات المواقع الرئيسية. «لا موقع»: القطاع لا يملك موقعا. «غير مقيس»: لم يُجرَ أي قياس في الفترة.'));
+c.push(SRC('المصدر: قياسات ساعية لصفحات المواقع الرئيسية. «لا موقع»: القطاع لا يملك موقعا. «غير مقيس»: لم يُجرَ أي قياس في الفترة.'));
 
 // ---------------------------------------------------------------- Annexe 2 : méthodologie et limites
 c.push(pageBreak());
@@ -177,7 +193,8 @@ const METHODE_FIXE = [
   'التفاعل: مجموع ردود الفعل والتعليقات والمشاركات. نسبة التفاعل لكل منشور = تفاعلاته مقسومة على عدد متابعي الصفحة عند الإغلاق؛ ويُعرض وسيط هذه النسب. القيمة «المؤقتة» مقيسة عند إغلاق الأسبوع، و«النهائية» بعد ستة أيام على الأقل من النشر، وهي المعتمدة في المقارنة بين الأسابيع.',
   'الإنتاج: يُعدّ المنشور الصادر باللغتين منشورا واحدا، ويُذكر ازدواج اللغة مؤشرا نوعيا. وتُحسب أيام عدم النشر على كل القنوات مجتمعة (فيسبوك والموقع).',
   'لا يُستخدم في هذا التقرير أي مقياس من قبيل «القيمة الإعلانية المعادلة»، انسجاما مع مبادئ برشلونة 4.0 الصادرة عن الرابطة الدولية لقياس الاتصال وتقييمه (AMEC).',
-  'جُمعت البيانات آليا بمساعدة وكيل ذكاء اصطناعي وحساب فيسبوك مخصص للرصد، من مصادر متاحة للعموم، ولا يُحفظ أي اسم أو تعليق لمواطن.',
+  'جُمعت البيانات من مصادر متاحة للعموم، ولا يُحفظ أي اسم أو تعليق لمواطن.',
+  'التغطيات: الأخبار المنشورة على المواقع الإخبارية الموريتانية الخاصة عن نشاط القطاع خلال الأسبوع؛ ويُعدّ الخبر الواحد تغطية واحدة لكل موقع.',
   '«ناقصة»: معطى لم يُجمع هذا الأسبوع. «غ.م»: غير متاح أو قناة غير موجودة. «لا منشورات»: لم تُرصد أي منشورات، فلا تُحسب نسبة تفاعل.',
 ];
 METHODE_FIXE.forEach(l => c.push(P(l, { after: 100, size: SMALL, line: 340 })));
@@ -189,9 +206,23 @@ if (D.limites && D.limites.length) {
   c.push(H('حدود هذا العدد', 2));
   D.limites.forEach(l => c.push(P(l, { after: 80, size: SMALL, line: 340 })));
 }
-c.push(P('مولّد التقرير: النسخة ' + GENERATEUR_VERSION + '.', { size: 20, color: '888888', after: 0 }));
+// ---------------------------------------------------------------- Feuille de route (fin de chaque rapport)
+const NUM = parseInt(D.numero, 10);
+const tqr = k => k === 1 ? 'التقرير القادم' : k === 2 ? 'بعد تقريرين' : (k <= 10 ? 'بعد ' + k + ' تقارير' : 'بعد ' + k + ' تقريرا');
+const etat = de => isNaN(NUM) ? '-' : (NUM >= de ? 'سارية' : tqr(de - NUM));
+c.push(pageBreak());
+c.push(H('خارطة طريق توسيع الرصد (استرشادية)', 1));
+c.push(P('يتوسع الرصد تدريجيا وفق الخارطة الاسترشادية المعلنة في العدد صفر (27 نوفمبر 2026). ويبيّن العمود الأخير موقع هذا العدد منها.', { after: 120 }));
+c.push(table([1500, 5838, 2300], ['ابتداء من', 'القنوات المضافة إلى الرصد الأسبوعي', 'الوضع عند هذا العدد'], [
+  ['التقرير 11', 'قنوات يوتيوب المؤسسية، والملفات المؤسسية القطاعية على موسوعة ويكيبيديا الحرة', etat(11)],
+  ['التقرير 21', 'الحضور المؤسسي على تيك توك ولينكدين', etat(21)],
+  ['التقرير 31', 'الحضور المؤسسي على موسوعة غروكيبيديا', etat(31)],
+  ['التقرير 41', 'الحضور المؤسسي على الموسوعة الصينية بايدو بايكي (Baidu Baike)، نظرا للأهمية المتزايدة لجمهورية الصين الشعبية في العلاقات الدولية والاقتصادية والاستثمارية', etat(41)],
+  ['التقرير 42', 'استقرار التقرير على صيغته النهائية', etat(42)],
+], { centerFrom: 2, size: 20, headSize: 20, boldFirst: true }));
 
 const doc = new Document({ creator: 'محمد المشري الرباني', title: 'التقرير الأسبوعي لرصد الحضور الرقمي المؤسسي',
+  description: 'générateur ' + GENERATEUR_VERSION + ' ; calculs ' + (D.version_calculs || '-'),
   styles: { default: { document: { run: { font: FONT, size: BODY, rightToLeft: true } },
     heading1: { run: { font: FONT, size: H1, bold: true, color: NAVY }, paragraph: { spacing: { before: 280, after: 160, line: 520 }, keepNext: true } },
     heading2: { run: { font: FONT, size: H2, bold: true, color: NAVY }, paragraph: { spacing: { before: 220, after: 120, line: 460 }, keepNext: true } } } },
@@ -199,8 +230,8 @@ const doc = new Document({ creator: 'محمد المشري الرباني', titl
   sections: [{ properties: { page: { margin: { top: 1300, bottom: 1200, left: 1134, right: 1134 } } },
     headers: { default: new Header({ children: [new Paragraph({ bidirectional: true, alignment: AlignmentType.START,
       border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: NAVY, space: 4 } },
-      children: [run('التقرير الأسبوعي لرصد الحضور الرقمي المؤسسي', { size: SMALL, color: NAVY })] })] }) },
+      children: [run('التقرير الأسبوعي لرصد الحضور الرقمي المؤسسي، العدد ' + v(D.numero) + '، الفترة من ' + v(D.du) + ' إلى ' + v(D.au), { size: SMALL, color: NAVY })] })] }) },
     footers: { default: new Footer({ children: [new Paragraph({ bidirectional: true, alignment: AlignmentType.CENTER,
-      children: [run('توزيع محدود، صفحة ', { size: SMALL, color: '555555' }), new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: SMALL, color: '555555' })] })] }) },
+      children: [run('صفحة ', { size: SMALL, color: '555555' }), new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: SMALL, color: '555555' })] })] }) },
     children: c }] });
 Packer.toBuffer(doc).then(b => { fs.writeFileSync(process.argv[3], b); console.log('OK', b.length); });
