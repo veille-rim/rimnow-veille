@@ -1,9 +1,9 @@
 // Générateur du rapport hebdomadaire arabe : lit donnees_semaine.json, émet le .docx (seul livrable).
 // Usage : node generer_rapport.js <donnees.json> <sortie.docx>
-// VERSION FIGÉE 3.2 (04/12/2026 ; 3.1 : interlignes de la page de garde, tableaux insécables ; 3.2 : résumé exécutif en paragraphes, comme au n°0) : mise en page du rapport n°0 (en-tête officiel du Conseiller, couleurs, bandeaux),
+// VERSION FIGÉE 3.4 (04/12/2026 ; 3.4 : sens de lecture des chiffres en gras dans les phrases (Word) ; 3.3 : référence « 0001/المرصد », chiffres latins imposés ; 3.1 : interlignes de la page de garde, tableaux insécables ; 3.2 : résumé exécutif en paragraphes, comme au n°0) : mise en page du rapport n°0 (en-tête officiel du Conseiller, couleurs, bandeaux),
 // numérotation propre 0001, rubriques nouvelles en sarcelle. Ne pas modifier pendant la production d'un rapport.
 // Toute évolution = nouvelle version datée, décidée hors production.
-const GENERATEUR_VERSION = '3.2';
+const GENERATEUR_VERSION = '3.4';
 const fs = require('fs');
 const path = require('path');
 const {
@@ -28,7 +28,9 @@ const noBorders = { top: none, bottom: none, left: none, right: none };
 
 // Toute chaîne passe par clean() : aucun tiret long, point médian ni barre verticale ne peut
 // apparaître dans le document, quelles que soient les données reçues.
-const clean = t => String(t).replace(/[—–]/g, '-').replace(/[·•]/g, '،').replace(/[|¦]/g, '/');
+// Chiffres : uniquement les chiffres latins 0123456789 ; tout chiffre arabe-indien (٠-٩) ou persan (۰-۹) est converti.
+const latin = t => t.replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06F0));
+const clean = t => latin(String(t)).replace(/[—–]/g, '-').replace(/[·•]/g, '،').replace(/[|¦]/g, '/');
 // Convention arabe (décision du 04/12/2026) : le « + » / « − » se place à droite du nombre et le « % » à gauche,
 // les parenthèses suivent le sens arabe (« +338 (+0,4%) » s'affiche « (%0,4+) 338+ »), le corps du nombre
 // (« 91.302 », « 0,47 », « 2027-01-08 ») garde son ordre. Pour un rendu identique dans Word, LibreOffice et le PDF,
@@ -44,7 +46,9 @@ function valeur(s) {   // valeur chiffrée seule : atomes dans l'ordre arabe, ch
 }
 function run(t, o = {}) {
   let s = clean(t);
-  const num = NUMERIC.test(s) && /\d/.test(s);
+  // o.inline : morceau d'une phrase arabe (ex. chiffre en gras) : il reste un passage droite-gauche, sinon Word
+  // réordonne la phrase entière (constaté le 04/12/2026 dans le résumé exécutif).
+  const num = !o.inline && NUMERIC.test(s) && /\d/.test(s);
   if (o.raw) {
     // texte laissé tel quel (numérotation « 1. »)
   } else if (num) {
@@ -129,19 +133,19 @@ const img = (f, y, h) => new ImageRun({ type: 'png', data: Buffer.from(ENTETE[f]
     verticalPosition: { relative: VerticalPositionRelativeFrom.PAGE, offset: y * EMU },
     behindDocument: true, allowOverlap: true, wrap: { type: TextWrappingType.NONE } } });
 // Valeur écrite sur une ligne pointillée de l'en-tête (coordonnées mesurées sur l'en-tête, en pixels à 300 ppp).
-const surLigne = (t, x1, x2, y) => new Table({ width: { size: Math.round((x2 - x1) * 4.8), type: WidthType.DXA },
+const surLigne = (t, x1, x2, y, arabe = false) => new Table({ width: { size: Math.round((x2 - x1) * 4.8), type: WidthType.DXA },
   columnWidths: [Math.round((x2 - x1) * 4.8)], layout: TableLayoutType.FIXED,
   float: { horizontalAnchor: TableAnchorType.PAGE, verticalAnchor: TableAnchorType.PAGE,
     absoluteHorizontalPosition: Math.round(x1 * 4.8), absoluteVerticalPosition: Math.round((y - 58) * 4.8), overlap: OverlapType.OVERLAP },
   rows: [new TableRow({ height: { value: 260, rule: HeightRule.EXACT }, children: [new TableCell({
     width: { size: Math.round((x2 - x1) * 4.8), type: WidthType.DXA }, borders: noBorders, margins: { top: 0, bottom: 0, left: 0, right: 0 },
-    children: [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 0, line: 240, lineRule: LineRuleType.AUTO },
-      children: [new TextRun({ text: t, font: 'Times New Roman', size: 22, color: '000000' })] })] })] })] });
+    children: [new Paragraph({ bidirectional: arabe, alignment: AlignmentType.CENTER, spacing: { before: 0, after: 0, line: 240, lineRule: LineRuleType.AUTO },
+      children: [arabe ? run(t, { size: 22, color: '000000' }) : new TextRun({ text: t, font: 'Times New Roman', size: 22, color: '000000' })] })] })] })] });
 
 const garde = [];
 garde.push(new Paragraph({ spacing: { before: 0, after: 0, line: 240, lineRule: LineRuleType.AUTO }, children: [img('haut', 0, 622), img('bas', 3347, 146)] }));
 garde.push(surLigne(v(D.emission), 1600, 2068, 467));
-garde.push(surLigne(v(D.reference), 1443, 2134, 542));
+garde.push(surLigne(v(D.reference) + '/المرصد', 1443, 2134, 542, true));   // « رقم التقرير/المرصد »
 garde.push(P('', { before: 1900, after: 0 }));
 garde.push(P('التقرير الأسبوعي', { size: 60, bold: true, color: NAVY_T, align: AlignmentType.CENTER, after: 0, line: 276 }));
 garde.push(P('لرصد الحضور الرقمي المؤسسي', { size: 60, bold: true, color: NAVY_T, align: AlignmentType.CENTER, after: 120, line: 276 }));
@@ -197,7 +201,7 @@ function paragraphe(phrases) {                      // la première phrase perd 
   phrases.forEach((ph, i) => {
     if (i === 0 && typeof ph[0] === 'string') ph = [ph[0].replace(/^و/, ''), ...ph.slice(1)];
     if (i > 0) runs.push(run(' ', { color: TEXT }));
-    ph.forEach(m => runs.push(typeof m === 'string' ? run(m, { color: TEXT }) : run(String(m.b), { color: NAVY, bold: true })));
+    ph.forEach(m => runs.push(typeof m === 'string' ? run(m, { color: TEXT }) : run(String(m.b), { color: NAVY, bold: true, inline: true })));
   });
   return P(runs, { after: 160, line: 400 });
 }
@@ -307,7 +311,7 @@ c.push(table([1500, W - 3800, 2300], ['ابتداء من', 'القنوات ال�
 
 // ---------------------------------------------------------------- Document
 const enTete = 'التقرير الأسبوعي لرصد الحضور الرقمي المؤسسي، العدد ' + v(D.numero) + '، الفترة من ' + v(D.du) + ' إلى ' + v(D.au);
-const doc = new Document({ creator: 'محمد المشري الرباني', title: 'التقرير الأسبوعي لرصد الحضور الرقمي المؤسسي، العدد ' + v(D.reference),
+const doc = new Document({ creator: 'محمد المشري الرباني', title: 'التقرير الأسبوعي لرصد الحضور الرقمي المؤسسي، العدد ' + v(D.reference) + '/المرصد',
   description: 'générateur ' + GENERATEUR_VERSION + ' ; calculs ' + (D.version_calculs || '-'),
   styles: { default: { document: { run: { font: FONT, size: BODY, color: TEXT, rightToLeft: true } } } },
   sections: [
