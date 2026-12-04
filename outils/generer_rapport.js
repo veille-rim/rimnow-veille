@@ -1,16 +1,16 @@
 // Générateur du rapport hebdomadaire arabe : lit donnees_semaine.json, émet le .docx (seul livrable).
 // Usage : node generer_rapport.js <donnees.json> <sortie.docx>
-// VERSION FIGÉE 3.0 (04/12/2026) : mise en page du rapport n°0 (en-tête officiel du Conseiller, couleurs, bandeaux),
+// VERSION FIGÉE 3.1 (04/12/2026 ; 3.1 : interlignes de la page de garde, tableaux insécables) : mise en page du rapport n°0 (en-tête officiel du Conseiller, couleurs, bandeaux),
 // numérotation propre 0001, rubriques nouvelles en sarcelle. Ne pas modifier pendant la production d'un rapport.
 // Toute évolution = nouvelle version datée, décidée hors production.
-const GENERATEUR_VERSION = '3.0';
+const GENERATEUR_VERSION = '3.1';
 const fs = require('fs');
 const path = require('path');
 const {
   Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType,
   BorderStyle, ShadingType, Header, Footer, PageNumber, PageBreak, VerticalAlign, TableLayoutType,
   ImageRun, HorizontalPositionRelativeFrom, VerticalPositionRelativeFrom, TextWrappingType,
-  TableAnchorType, HeightRule, SectionType, OverlapType,
+  TableAnchorType, HeightRule, SectionType, OverlapType, LineRuleType,
 } = require('docx');
 
 // ---------------------------------------------------------------- Charte du rapport n°0
@@ -59,7 +59,7 @@ function run(t, o = {}) {
 function P(children, o = {}) {
   const ch = Array.isArray(children) ? children : [run(children, o)];
   return new Paragraph({ bidirectional: true, alignment: o.align || AlignmentType.BOTH,
-    spacing: { before: o.before ?? 0, after: o.after ?? 120, line: o.line || 360 }, keepNext: !!o.keepNext,
+    spacing: { before: o.before ?? 0, after: o.after ?? 120, line: o.line || 360, lineRule: LineRuleType.AUTO }, keepNext: !!o.keepNext,
     indent: o.indent, border: o.border, children: ch });
 }
 let pn = 0; const N = t => { pn++; return P([run(pn + '. ', { bold: true, color: NAVY, raw: true }), run(t, { color: TEXT })]); };
@@ -75,7 +75,7 @@ function cell(t, w, o = {}) {
     shading: o.fill ? { fill: o.fill, type: ShadingType.CLEAR, color: 'auto' } : undefined,
     margins: { top: o.pad ?? 50, bottom: o.pad ?? 50, left: 100, right: 100 },
     children: [new Paragraph({ bidirectional: true, alignment: o.center ? AlignmentType.CENTER : AlignmentType.START,
-      spacing: { before: 0, after: 0, line: o.line || 280 },
+      spacing: { before: 0, after: 0, line: o.line || 280, lineRule: LineRuleType.AUTO }, keepNext: !!o.keep,
       children: [run(t, { size: o.size || TBL, bold: !!o.bold, color: o.color || TEXT })] })] });
 }
 // o.head : couleur d'en-tête ; o.firstFill(i, valeur) : fond de la 1re colonne ; o.labelCol : 1re colonne grisée en gras
@@ -86,7 +86,7 @@ function table(widths, head, rows, o = {}) {
     if (ih) { fill = hc; color = 'FFFFFF'; }
     else if (i === 0 && o.axe) { const a = o.axe(t); fill = a; color = a === EMPTY ? TEXT : 'FFFFFF'; bold = true; }
     else if (i === 0 && o.labelCol) { fill = LABEL; bold = true; }
-    return cell(t, widths[i], { fill, color, bold, size: ih ? (o.headSize || o.size) : o.size,
+    return cell(t, widths[i], { keep: !!o.keep, fill, color, bold, size: ih ? (o.headSize || o.size) : o.size,
       center: ih || (o.centerFrom !== undefined && i >= o.centerFrom) });
   }) });
   return new Table({ width: { size: widths.reduce((a, b) => a + b, 0), type: WidthType.DXA }, columnWidths: widths,
@@ -100,15 +100,15 @@ function bandeau(t, fill, o = {}) {
     layout: TableLayoutType.FIXED, rows: [new TableRow({ cantSplit: true, children: [
       new TableCell({ width: { size: W - lis, type: WidthType.DXA }, borders: noBorders, verticalAlign: VerticalAlign.CENTER,
         shading: { fill, type: ShadingType.CLEAR, color: 'auto' }, margins: { top: o.pad || 110, bottom: o.pad || 110, left: 160, right: 200 },
-        children: [new Paragraph({ bidirectional: true, keepNext: true, spacing: { before: 0, after: 0, line: o.line || 400 },
+        children: [new Paragraph({ bidirectional: true, keepNext: true, spacing: { before: 0, after: 0, line: o.line || 300, lineRule: LineRuleType.AUTO },
           children: [run(t, { size: o.size || 38, bold: true, color: 'FFFFFF' })] })] }),
       new TableCell({ width: { size: lis, type: WidthType.DXA }, borders: noBorders,
         shading: { fill: GOLD, type: ShadingType.CLEAR, color: 'auto' }, children: [new Paragraph({ children: [] })] }),
     ] })] });
 }
 const H1 = (t, fill = NAVY) => [gap(60), bandeau(t, fill), gap(140)];
-const H2 = (t, fill = GREEN) => [gap(160), bandeau(t, fill, { size: 30, pad: 70, line: 340 })];
-const puce = t => new Paragraph({ bidirectional: true, alignment: AlignmentType.BOTH, spacing: { after: 100, line: 340 },
+const H2 = (t, fill = GREEN) => [gap(160), bandeau(t, fill, { size: 30, pad: 70, line: 276 })];
+const puce = t => new Paragraph({ bidirectional: true, alignment: AlignmentType.BOTH, spacing: { after: 100, line: 340, lineRule: LineRuleType.AUTO },
   indent: { start: 360, hanging: 360 },
   children: [new TextRun({ text: '•\t', font: FONT, size: SMALL + 4, color: GOLD, rightToLeft: true }), run(t, { size: SMALL + 2, color: TEXT })] });
 
@@ -135,16 +135,16 @@ const surLigne = (t, x1, x2, y) => new Table({ width: { size: Math.round((x2 - x
     absoluteHorizontalPosition: Math.round(x1 * 4.8), absoluteVerticalPosition: Math.round((y - 58) * 4.8), overlap: OverlapType.OVERLAP },
   rows: [new TableRow({ height: { value: 260, rule: HeightRule.EXACT }, children: [new TableCell({
     width: { size: Math.round((x2 - x1) * 4.8), type: WidthType.DXA }, borders: noBorders, margins: { top: 0, bottom: 0, left: 0, right: 0 },
-    children: [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 0, line: 240 },
+    children: [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 0, line: 240, lineRule: LineRuleType.AUTO },
       children: [new TextRun({ text: t, font: 'Times New Roman', size: 22, color: '000000' })] })] })] })] });
 
 const garde = [];
-garde.push(new Paragraph({ spacing: { before: 0, after: 0, line: 240 }, children: [img('haut', 0, 622), img('bas', 3347, 146)] }));
+garde.push(new Paragraph({ spacing: { before: 0, after: 0, line: 240, lineRule: LineRuleType.AUTO }, children: [img('haut', 0, 622), img('bas', 3347, 146)] }));
 garde.push(surLigne(v(D.emission), 1600, 2068, 467));
 garde.push(surLigne(v(D.reference), 1443, 2134, 542));
-garde.push(P('', { before: 2600, after: 0 }));
-garde.push(P('التقرير الأسبوعي', { size: 60, bold: true, color: NAVY_T, align: AlignmentType.CENTER, after: 0, line: 700 }));
-garde.push(P('لرصد الحضور الرقمي المؤسسي', { size: 60, bold: true, color: NAVY_T, align: AlignmentType.CENTER, after: 120, line: 700 }));
+garde.push(P('', { before: 1900, after: 0 }));
+garde.push(P('التقرير الأسبوعي', { size: 60, bold: true, color: NAVY_T, align: AlignmentType.CENTER, after: 0, line: 276 }));
+garde.push(P('لرصد الحضور الرقمي المؤسسي', { size: 60, bold: true, color: NAVY_T, align: AlignmentType.CENTER, after: 120, line: 276 }));
 garde.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 60, after: 260 }, children: [
   new TextRun({ text: '──────────', font: 'Arial', size: 24, color: GOLD_T }),
   new TextRun({ text: ' ◆ ', font: 'Arial', size: 28, color: GOLD_T }),
@@ -153,11 +153,11 @@ garde.push(new Table({ width: { size: 4800, type: WidthType.DXA }, columnWidths:
   visuallyRightToLeft: true, layout: TableLayoutType.FIXED, rows: [new TableRow({ children: [new TableCell({
     width: { size: 4800, type: WidthType.DXA }, borders: noBorders, shading: { fill: BADGE, type: ShadingType.CLEAR, color: 'auto' },
     margins: { top: 110, bottom: 110, left: 120, right: 120 }, children: [new Paragraph({ bidirectional: true,
-      alignment: AlignmentType.CENTER, spacing: { before: 0, after: 0, line: 400 },
+      alignment: AlignmentType.CENTER, spacing: { before: 0, after: 0, line: 276, lineRule: LineRuleType.AUTO },
       children: [run('العدد ' + v(D.numero), { size: 36, bold: true, color: 'FFFFFF' })] })] })] })] }));
 garde.push(P([run('الفترة من ', { size: 30, color: GREYT }), run(v(D.du) + ' إلى ' + v(D.au), { size: 30, bold: true, color: NAVY_T })],
-  { align: AlignmentType.CENTER, before: 300, after: 0, line: 420 }));
-garde.push(P('', { before: 2200, after: 0,
+  { align: AlignmentType.CENTER, before: 300, after: 0, line: 276 }));
+garde.push(P('', { before: 1500, after: 0,
   border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: 'C9CED6', space: 1 } }, indent: { left: 1500, right: 1500 } }));
 garde.push(P('إعداد:', { size: 24, color: GREYT, align: AlignmentType.CENTER, before: 200, after: 40 }));
 garde.push(P('محمد المشري الرباني', { size: 32, bold: true, color: NAVY_T, align: AlignmentType.CENTER, after: 20 }));
@@ -171,7 +171,7 @@ c.push(table([2900, W - 2900], null, [
   ['تاريخ الإرسال', 'يوم الجمعة، عبر البريد الإلكتروني وواتساب، ويوم الاثنين عبر السلم الإداري'],
   ['الجهة المرسل إليها', 'وزير التحول الرقمي وعصرنة الإدارة'],
   ['الخطوة الموالية', 'التقرير ' + v(suiv.numero) + ' (يغطي الأسبوع: ' + v(suiv.du) + ' إلى ' + v(suiv.au) + ')'],
-], { labelCol: true, size: 22 }));
+], { labelCol: true, size: 22, keep: true }));
 c.push(gap(200));
 
 // ---------------------------------------------------------------- Résumé exécutif (narratif)
@@ -203,7 +203,7 @@ const crows = depts.map(d => [String(d.n), d.nom, v(d.abonnes), v(d.abDeltaPct),
 c.push(table([480, 1880, 980, 1020, 740, 740, 900, 900, 1000, 978],
   ['م', 'القطاع', 'المتابعون على فيسبوك', 'التغير الأسبوعي للمتابعين', 'منشورات فيسبوك', 'منشورات الموقع',
     'إجمالي التفاعلات (مؤقت)', 'وسيط نسبة التفاعل (مؤقت)', 'وسيط نسبة التفاعل للأسبوع السابق (نهائي)', 'التغطيات على المواقع الإخبارية الموريتانية الخاصة'],
-  crows, { centerFrom: 2, size: 18, headSize: 16 }));
+  crows, { centerFrom: 2, size: 18, headSize: 15 }));
 c.push(gap(60));
 c.push(...SRC([
   'المصدر: الصفحات الرسمية على فيسبوك، والمواقع الإلكترونية للقطاعات، والمواقع الإخبارية الموريتانية الخاصة.',
@@ -255,7 +255,7 @@ const drows = (DS.lignes || []).slice().sort((a, b) => a.n - b.n).map(l => [Stri
 if (drows.length) {
   c.push(table([480, 1760, 1500, 760, 800, 900, 820, 1200, 1418],
     ['م', 'القطاع', 'الموقع', 'عدد القياسات', 'الإتاحة الإجمالية', 'الإتاحة في أوقات الذروة', 'متوسط زمن الاستجابة', 'شهادة الأمان', 'ملاحظات'],
-    drows, { head: NEW, centerFrom: 3, size: 17, headSize: 16 }));
+    drows, { head: NEW, centerFrom: 3, size: 17, headSize: 15 }));
 } else {
   c.push(P('بيانات الإتاحة: ناقصة.', { size: SMALL }));
 }
@@ -280,7 +280,7 @@ c.push(...H1('الملحق: المنهجية والحدود'));
 // ---------------------------------------------------------------- Feuille de route (fin de chaque rapport)
 const tqr = k => k === 1 ? 'التقرير القادم' : k === 2 ? 'بعد تقريرين' : (k <= 10 ? 'بعد ' + k + ' تقارير' : 'بعد ' + k + ' تقريرا');
 const etat = de => isNaN(NUM) ? '-' : (NUM >= de ? 'سارية' : tqr(de - NUM));
-c.push(gap(200));
+c.push(pageBreak());
 c.push(...H1('خارطة طريق توسيع الرصد'));
 c.push(P('يتوسع الرصد تدريجيا وفق الخارطة المعلنة في العدد صفر (27 نوفمبر 2026). ويبيّن العمود الأخير موقع هذا العدد منها.', { color: TEXT, after: 140 }));
 c.push(table([1500, W - 3800, 2300], ['ابتداء من', 'القنوات المضافة إلى الرصد الأسبوعي', 'الوضع عند هذا العدد'], [
@@ -289,7 +289,7 @@ c.push(table([1500, W - 3800, 2300], ['ابتداء من', 'القنوات ال�
   ['التقرير 31', 'الحضور المؤسسي على موسوعة غروكيبيديا', etat(31)],
   ['التقرير 41', 'الحضور المؤسسي على الموسوعة الصينية بايدو بايكي (Baidu Baike)، نظرا للأهمية المتزايدة لجمهورية الصين الشعبية في العلاقات الدولية والاقتصادية والاستثمارية', etat(41)],
   ['التقرير 42', 'استقرار التقرير على صيغته النهائية', etat(42)],
-], { labelCol: true, centerFrom: 2, size: 20, headSize: 20 }));
+], { labelCol: true, centerFrom: 2, size: 20, headSize: 20, keep: true }));
 
 // ---------------------------------------------------------------- Document
 const enTete = 'التقرير الأسبوعي لرصد الحضور الرقمي المؤسسي، العدد ' + v(D.numero) + '، الفترة من ' + v(D.du) + ' إلى ' + v(D.au);
