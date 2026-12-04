@@ -1,8 +1,8 @@
 // Générateur du rapport hebdomadaire arabe : lit donnees_semaine.json, émet le .docx
 // Usage : node generer_rapport.js <donnees.json> <sortie.docx>
-// VERSION FIGÉE 2.0 (03/12/2026) : ne pas modifier pendant la production d'un rapport.
+// VERSION FIGÉE 2.1 (04/12/2026, ligne « إعجابات الصفحة » retirée ; signes + et % placés selon l'usage arabe) : ne pas modifier pendant la production d'un rapport.
 // Toute évolution = nouvelle version datée, décidée hors production, et mentionnée en annexe.
-const GENERATEUR_VERSION = '2.0';
+const GENERATEUR_VERSION = '2.1';
 const fs = require('fs');
 const {
   Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType,
@@ -19,20 +19,29 @@ const borders = { top: border, bottom: border, left: border, right: border };
 // Toute chaîne passe par clean() : aucun tiret long, point médian ni barre verticale ne peut
 // apparaître dans le document, quelles que soient les données reçues.
 const clean = t => String(t).replace(/[—–]/g, '-').replace(/[·•]/g, '،').replace(/[|¦]/g, '/');
-// Une valeur chiffrée (« 91 214 », « +0,4 % », « +338 (+0,4 %) », « 2027-01-08 ») s'écrit de gauche à droite :
-// sinon le sens arabe inverse ses morceaux (« 214 91 », « % 0,4+ »).
+// Convention arabe (décision du 04/12/2026) : le « + » / « − » se place à droite du nombre et le « % » à gauche,
+// les parenthèses suivent le sens arabe (« +338 (+0,4%) » s'affiche « (%0,4+) 338+ »), le corps du nombre
+// (« 91.302 », « 0,47 », « 2027-01-08 ») garde son ordre. Pour un rendu identique dans Word, LibreOffice et le PDF,
+// on écrit directement l'ordre visuel dans un passage gauche-droite.
 const NUMERIC = /^[\s+\-−±()\d.,:%/]+$/;
 const LRE = '\u202A', PDF = '\u202C';   // marqueurs Unicode invisibles « début / fin de passage gauche-droite »
+const ATOME = /([+\-−±]?)(\d(?:(?:[\d.,:\/\-]|[ \u00A0](?=\d{3}(?!\d)))*\d)?)(\s?%)?/g;
+const visuel = m => m.replace(ATOME, (_, sg, c, pc) => (pc ? '%' : '') + c + sg);
+const miroir = { '(': ')', ')': '(' };
+function valeur(s) {   // valeur chiffrée seule : atomes dans l'ordre arabe, chacun mis en forme
+  const at = s.trim().match(/[+\-−±]?\d(?:(?:[\d.,:\/\-]|[ \u00A0](?=\d{3}(?!\d)))*\d)?(?:\s?%)?|[()]|\s+/g) || [s];
+  return at.reverse().map(x => miroir[x] || (/\d/.test(x) ? visuel(x) : x.replace(/\s+/g, '\u00A0'))).join('');
+}
 function run(t, o = {}) {
   let s = clean(t);
   const num = NUMERIC.test(s) && /\d/.test(s);
   if (o.raw) {
     // texte laissé tel quel (numérotation « 1. »)
   } else if (num) {
-    s = LRE + s.trim().replace(/\s+%/g, '%').replace(/ /g, '\u00A0') + PDF;
+    s = LRE + valeur(s) + PDF;
   } else {
-    // dans une phrase arabe, chaque nombre signé, pourcentage ou date garde son ordre
-    s = s.replace(/[+\-−±]?\d(?:[\d.,:\/\-]*\d)?(?:\s?%)?/g, m => LRE + m.replace(/\s+%/, '%') + PDF);
+    // dans une phrase arabe, chaque nombre signé, pourcentage ou date est écrit dans son ordre visuel
+    s = s.replace(/[+\-−±]?\d(?:(?:[\d.,:\/\-]|[ \u00A0](?=\d{3}(?!\d)))*\d)?(?:\s?%)?/g, m => LRE + visuel(m) + PDF);
   }
   return new TextRun({ text: s, font: FONT, size: o.size || BODY, bold: !!o.bold, color: o.color, rightToLeft: !num });
 }
@@ -117,7 +126,6 @@ depts.forEach((d, idx) => {
   c.push(H('بطاقة: ' + d.nom, 2));
   const rows = [
     ['أ. الجمهور', 'عدد المتابعين', v(d.abonnes), v(d.abDeltaAbs) + ' (' + v(d.abDeltaPct) + ')', v(d.abCumulPct)],
-    ['', 'إعجابات الصفحة', v(d.likes || 'غير متوفر'), NA, NA],
     ['ب. الإنتاج', 'عدد منشورات الأسبوع على فيسبوك', v(d.nbPosts), NA, NA],
     ['', 'عدد المنشورات الجديدة على الموقع', v(d.sitePosts), NA, NA],
     ['', 'منها منشورات باللغتين', v(d.siteBilingues), NA, NA],
