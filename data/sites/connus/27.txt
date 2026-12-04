@@ -1,9 +1,15 @@
+https://masef.gov.mr/ar/node/204
+https://masef.gov.mr/ar/node/206
+https://masef.gov.mr/ar/node/307
 https://masef.gov.mr/ar/node/343
 https://masef.gov.mr/ar/node/410
+https://masef.gov.mr/ar/node/412
+https://masef.gov.mr/ar/node/414
 https://masef.gov.mr/ar/node/439
 https://masef.gov.mr/ar/node/44
 https://masef.gov.mr/ar/node/446
 https://masef.gov.mr/ar/node/45
+https://masef.gov.mr/ar/node/452
 https://masef.gov.mr/ar/node/46
 https://masef.gov.mr/ar/node/47
 https://masef.gov.mr/ar/node/475
@@ -12,6 +18,8 @@ https://masef.gov.mr/ar/node/495
 https://masef.gov.mr/ar/node/501
 https://masef.gov.mr/ar/node/511
 https://masef.gov.mr/ar/node/512
+https://masef.gov.mr/ar/node/527
+https://masef.gov.mr/ar/node/528
 https://masef.gov.mr/ar/node/529
 https://masef.gov.mr/ar/node/530
 https://masef.gov.mr/ar/node/531
