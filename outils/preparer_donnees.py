@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Calculs FIGÉS du rapport hebdomadaire (version 1.2, 04/12/2026).
+Calculs FIGÉS du rapport hebdomadaire (version 1.3, 04/12/2026).
 
-Produit donnees_semaine.json au schéma du générateur generer_rapport.js v2.2.
+Produit donnees_semaine.json au schéma du générateur generer_rapport.js v3.0.
 Tous les chiffres viennent d'ici, identiques chaque semaine ; la partie rédigée
 (synthese, constat) est laissée vide pour la rédaction.
 
@@ -24,7 +24,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-VERSION = "1.2"
+VERSION = "1.3"
 UTC = timezone.utc
 DEBUT_VEILLE = datetime(2026, 11, 27, tzinfo=UTC)          # semaine 0 (cas zéro)
 MOIS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغشت",
@@ -492,11 +492,24 @@ def main() -> int:
     ]
 
     # --- résumé exécutif : indicateurs structurels
-    ab_lignes = [ab_S.get(d["n"]) for d in ref if d.get("fb")]
+    # badge et nom : ligne de clôture d'audience_fb.jsonl, sinon dernier relevé de pages_fb.jsonl antérieur à la clôture
+    releves = {}
+    for l in sorted(lire_jsonl(dossier / "pages_fb.jsonl"), key=lambda l: str(l.get("date_iso", ""))):
+        n_ = dept_de(l)
+        if n_ is not None and str(l.get("date_iso", "")) <= (F + timedelta(days=1)).strftime("%Y-%m-%d"):
+            releves[n_] = l
+    nb_fb_l = [d["n"] for d in ref if d.get("fb")]
     def compte_fb(champ, exception=()):
-        if not ab_lignes or any(l is None or champ not in l for l in ab_lignes):
+        vals = {}
+        for n_ in nb_fb_l:
+            l = ab_S.get(n_)
+            if l is not None and champ in l:
+                vals[n_] = l[champ]
+            elif champ in releves.get(n_, {}):
+                vals[n_] = releves[n_][champ]
+        if len(vals) < len(nb_fb_l):
             return NAQSA
-        return f"{sum(1 for l in ab_lignes if l[champ] is False and dept_de(l) not in exception)} من أصل {len(ab_lignes)}"
+        return f"{sum(1 for n_, x in vals.items() if x is False and n_ not in exception)} من أصل {len(nb_fb_l)}"
     avec_site = [d for d in ref if d.get("site")]
     hote = lambda u: str(u).split("://")[-1].split("/")[0].lower()
     if st is not None:
@@ -514,7 +527,8 @@ def main() -> int:
          "valeur": f"{sum(1 for d in avec_site if not hote(d['site']).endswith('.gov.mr'))} من أصل {len(avec_site)}"},
     ]
 
-    out = {"numero": str(numero), "du": date_ar(S), "au": date_ar(F - timedelta(days=1)),
+    out = {"numero": str(numero), "reference": f"{numero:04d}", "emission": F.strftime("%d/%m/%Y"),
+           "suivant": {"numero": str(numero + 1), "du": date_ar(F), "au": date_ar(F + timedelta(days=6))}, "du": date_ar(S), "au": date_ar(F - timedelta(days=1)),
            "حصر": date_ar(F) + "، الساعة 00:05", "semaine_debut": S.strftime("%Y-%m-%d"),
            "totaux": {"abonnes_exacts": milliers(tot_ab), "pages_exactes": exacts, "posts_fb": tot_posts,
                       "posts_sites": tot_site, "reprises_rimnow": sum(rimnow.values())},
