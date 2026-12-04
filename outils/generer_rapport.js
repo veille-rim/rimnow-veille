@@ -1,9 +1,9 @@
 // Générateur du rapport hebdomadaire arabe : lit donnees_semaine.json, émet le .docx (seul livrable).
 // Usage : node generer_rapport.js <donnees.json> <sortie.docx>
-// VERSION FIGÉE 3.4 (04/12/2026 ; 3.4 : sens de lecture des chiffres en gras dans les phrases (Word) ; 3.3 : référence « 0001/المرصد », chiffres latins imposés ; 3.1 : interlignes de la page de garde, tableaux insécables ; 3.2 : résumé exécutif en paragraphes, comme au n°0) : mise en page du rapport n°0 (en-tête officiel du Conseiller, couleurs, bandeaux),
+// VERSION FIGÉE 3.5 (04/12/2026 ; 3.5 : plus aucun marqueur d'enchâssement, sens de lecture laissé à l'algorithme standard ; 3.4 : sens de lecture des chiffres en gras dans les phrases (Word) ; 3.3 : référence « 0001/المرصد », chiffres latins imposés ; 3.1 : interlignes de la page de garde, tableaux insécables ; 3.2 : résumé exécutif en paragraphes, comme au n°0) : mise en page du rapport n°0 (en-tête officiel du Conseiller, couleurs, bandeaux),
 // numérotation propre 0001, rubriques nouvelles en sarcelle. Ne pas modifier pendant la production d'un rapport.
 // Toute évolution = nouvelle version datée, décidée hors production.
-const GENERATEUR_VERSION = '3.4';
+const GENERATEUR_VERSION = '3.5';
 const fs = require('fs');
 const path = require('path');
 const {
@@ -31,35 +31,22 @@ const noBorders = { top: none, bottom: none, left: none, right: none };
 // Chiffres : uniquement les chiffres latins 0123456789 ; tout chiffre arabe-indien (٠-٩) ou persan (۰-۹) est converti.
 const latin = t => t.replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06F0));
 const clean = t => latin(String(t)).replace(/[—–]/g, '-').replace(/[·•]/g, '،').replace(/[|¦]/g, '/');
-// Convention arabe (décision du 04/12/2026) : le « + » / « − » se place à droite du nombre et le « % » à gauche,
-// les parenthèses suivent le sens arabe (« +338 (+0,4%) » s'affiche « (%0,4+) 338+ »), le corps du nombre
-// (« 91.302 », « 0,47 », « 2027-01-08 ») garde son ordre. Pour un rendu identique dans Word, LibreOffice et le PDF,
-// on écrit directement l'ordre visuel dans un passage gauche-droite.
+// SENS DE LECTURE (version 3.5, solution radicale après essais dans Word le 04/12/2026) :
+// aucun marqueur d'enchâssement (LRE/PDF/RLE/LRI…) n'est plus utilisé : Word les gère mal et réordonne des
+// phrases entières. Tout le texte est écrit dans son ordre logique, chaque fragment est marqué droite-gauche,
+// et l'algorithme bidirectionnel standard place lui-même les nombres : « 1.694.759 » garde son ordre,
+// le « + » / « − » se place à droite du nombre. Seul ajout : une marque droite-gauche invisible (U+200F) entre
+// le nombre et « % », pour que « % » s'affiche à gauche du nombre (« %0,4+ »), selon l'usage arabe.
 const NUMERIC = /^[\s+\-−±()\d.,:%/]+$/;
-const LRE = '\u202A', PDF = '\u202C';   // marqueurs Unicode invisibles « début / fin de passage gauche-droite »
-const ATOME = /([+\-−±]?)(\d(?:(?:[\d.,:\/\-]|[ \u00A0](?=\d{3}(?!\d)))*\d)?)(\s?%)?/g;
-const visuel = m => m.replace(ATOME, (_, sg, c, pc) => (pc ? '%' : '') + c + sg);
-const miroir = { '(': ')', ')': '(' };
-function valeur(s) {   // valeur chiffrée seule : atomes dans l'ordre arabe, chacun mis en forme
-  const at = s.trim().match(/[+\-−±]?\d(?:(?:[\d.,:\/\-]|[ \u00A0](?=\d{3}(?!\d)))*\d)?(?:\s?%)?|[()]|\s+|[^\s()]/g) || [s];   // tout autre signe (« / ») est conservé
-  return at.reverse().map(x => miroir[x] || (/\d/.test(x) ? visuel(x) : x.replace(/\s+/g, '\u00A0'))).join('');
-}
+const RLM = '\u200F';
+const WJ = '\u2060';   // liant invisible : le signe ne se sépare jamais du nombre en fin de ligne
+const bidi = t => t.replace(/[\u202A-\u202E\u2066-\u2069\u200E]/g, '').replace(/(\d)\s*%/g, '$1' + RLM + '%')
+  .replace(/([+\-\u2212\u00B1])(?=\d)/g, '$1' + WJ);
 function run(t, o = {}) {
-  let s = clean(t);
-  // o.inline : morceau d'une phrase arabe (ex. chiffre en gras) : il reste un passage droite-gauche, sinon Word
-  // réordonne la phrase entière (constaté le 04/12/2026 dans le résumé exécutif).
-  const num = !o.inline && NUMERIC.test(s) && /\d/.test(s);
-  if (o.raw) {
-    // texte laissé tel quel (numérotation « 1. »)
-  } else if (num) {
-    s = LRE + valeur(s) + PDF;
-  } else {
-    // dans une phrase arabe, chaque nombre signé, pourcentage ou date est écrit dans son ordre visuel
-    s = s.replace(/[+\-−±]?\d(?:(?:[\d.,:\/\-]|[ \u00A0](?=\d{3}(?!\d)))*\d)?(?:\s?%)?/g, m => LRE + visuel(m) + PDF);
-  }
-  return new TextRun({ text: s, font: FONT, size: o.size || BODY, bold: !!o.bold, color: o.color, rightToLeft: !num });
+  let s = bidi(clean(t));
+  if (NUMERIC.test(s.replace(/[\u200F\u2060]/g, '')) && /\d/.test(s)) s = s.trim().replace(/ /g, ' ');
+  return new TextRun({ text: s, font: FONT, size: o.size || BODY, bold: !!o.bold, color: o.color, rightToLeft: true });
 }
-
 function P(children, o = {}) {
   const ch = Array.isArray(children) ? children : [run(children, o)];
   return new Paragraph({ bidirectional: true, alignment: o.align || AlignmentType.BOTH,
