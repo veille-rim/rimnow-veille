@@ -15,6 +15,7 @@ https://fonctionpublique.gov.mr/ar/accueil?%D9%88%D8%B2%D9%8A%D8%B1-%D8%A7%D9%84
 https://fonctionpublique.gov.mr/ar/accueil?%D9%88%D8%B2%D9%8A%D8%B1-%D8%A7%D9%84%D9%88%D8%B8%D9%8A%D9%81%D8%A9=
 https://fonctionpublique.gov.mr/ar/accueil?Cloture-des-travaux-de-l-atelier=
 https://fonctionpublique.gov.mr/ar/accueil?La-Ministre-de-la-Fonction-607=
+https://fonctionpublique.gov.mr/ar/accueil?Le-Ministre-de-la-Fonction-1133=
 https://fonctionpublique.gov.mr/ar/actualites?categorie=circulaires
 https://fonctionpublique.gov.mr/ar/administrations-centrales
 https://fonctionpublique.gov.mr/ar/concours-inspecteurs
@@ -62,6 +63,7 @@ https://fonctionpublique.gov.mr/fr/accueil?%D9%88%D8%B2%D9%8A%D8%B1-%D8%A7%D9%84
 https://fonctionpublique.gov.mr/fr/accueil?%D9%88%D8%B2%D9%8A%D8%B1-%D8%A7%D9%84%D9%88%D8%B8%D9%8A%D9%81%D8%A9=
 https://fonctionpublique.gov.mr/fr/accueil?Cloture-des-travaux-de-l-atelier=
 https://fonctionpublique.gov.mr/fr/accueil?La-Ministre-de-la-Fonction-607=
+https://fonctionpublique.gov.mr/fr/accueil?Le-Ministre-de-la-Fonction-1133=
 https://fonctionpublique.gov.mr/index%2ephp/ar/administrations-centrales
 https://fonctionpublique.gov.mr/index%2ephp/ar/cabinet
 https://fonctionpublique.gov.mr/index%2ephp/ar/guide-fonctionnaire
