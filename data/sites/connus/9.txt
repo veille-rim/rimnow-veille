@@ -17,6 +17,7 @@ https://finances.gov.mr/ar/node/895
 https://finances.gov.mr/ar/node/896
 https://finances.gov.mr/ar/node/897
 https://finances.gov.mr/ar/node/900
+https://finances.gov.mr/ar/node/902
 https://finances.gov.mr/fr/node/871
 https://finances.gov.mr/fr/node/872
 https://finances.gov.mr/fr/node/874
