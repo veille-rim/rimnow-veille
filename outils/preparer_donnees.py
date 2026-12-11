@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """
-Calculs FIGÉS du rapport hebdomadaire (version 1.3, 04/12/2026).
+Calculs FIGÉS du rapport hebdomadaire (version 1.4, 11/12/2026).
+
+1.4 : une publication Facebook réunit tous les post_url qui la désignent (champ
+ref_enregistrement, puis appariement par identifiant numérique, date et réactions),
+car les liens /posts/pfbid… changent d'une session de capture à l'autre.
 
 Produit donnees_semaine.json au schéma du générateur generer_rapport.js v3.0.
 Tous les chiffres viennent d'ici, identiques chaque semaine ; la partie rédigée
@@ -17,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import statistics
 import subprocess
 import sys
@@ -24,7 +29,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-VERSION = "1.3"
+VERSION = "1.4"
 UTC = timezone.utc
 DEBUT_VEILLE = datetime(2026, 11, 27, tzinfo=UTC)          # semaine 0 (cas zéro)
 MOIS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغشت",
@@ -124,29 +129,212 @@ def cas_zero(path: Path) -> dict[int, int]:
     return res
 
 
-def publications_fb(collecte: list[dict], semaine: datetime) -> dict[int, dict[str, dict]]:
-    """Pour la semaine : {dept: {post_url: {date_post, enregistrement, provisoire, consolide, derniere, disparu}}}."""
+# --- identité des publications (v1.4) : les liens /posts/pfbid… changent d'une session à l'autre
+PRECISIONS = {"minute": 0, "heure": 1, "jour": 2}
+TOLERANCE = {0: timedelta(minutes=5), 1: timedelta(hours=3)}     # « jour » : même date à ±1 jour
+
+
+def url_norm(u) -> str:
+    u = re.sub(r"^https?://(?:www\.|web\.|m\.)?facebook\.com", "https://www.facebook.com", str(u or "").strip())
+    return u.rstrip("/")
+
+
+def ident_num(u: str):
+    """Identifiant numérique stable (reel, videos, photo fbid, story_fbid), sinon None."""
+    m = re.search(r"/(?:reel|videos)/(\d+)", u) or re.search(r"[?&](?:fbid|story_fbid)=(\d+)", u)
+    return m.group(1) if m else None
+
+
+def precision(l: dict) -> int:
+    p = PRECISIONS.get(str(l.get("precision", "")).strip().lower())
+    if p is None:
+        p = 2 if len(str(l.get("date_post", "")).strip()) <= 10 else 0
+    return p
+
+
+def meilleure_date(lignes: list[dict]):
+    """Ligne portant la date la plus précise (à précision égale : la mesure la plus récente)."""
+    ds = [l for l in lignes if l.get("date_post")]
+    return max(ds, key=lambda l: (-precision(l), str(l.get("date_iso", "")))) if ds else None
+
+
+def compatibles(a: dict, b: dict):
+    """Clé de proximité de deux dates de publication, ou None si elles ne peuvent désigner le même post."""
+    if not a.get("date_post") or not b.get("date_post"):
+        return None
+    da, db = from_iso(a["date_post"]), from_iso(b["date_post"])
+    p = max(precision(a), precision(b))
+    if p == 2:
+        j = abs((da.date() - db.date()).days)
+        return j if j <= 1 else None
+    e = abs(da - db)
+    return e.total_seconds() if e <= TOLERANCE[p] else None
+
+
+class Identites:
+    """Regroupe les post_url qui désignent la même publication (union-find par département et semaine) :
+    1) lien explicite ref_enregistrement écrit par la capture, sauf s'il contredit un lien identique
+       (cible revue elle-même à la clôture, ou publication déjà enregistrée sous son propre lien) ;
+    2) appariement d'une publication enregistrée lors d'une capture antérieure et absente de la
+       capture de clôture avec une publication de la clôture non encore rattachée à une capture antérieure :
+       même identifiant numérique (deux identifiants numériques différents excluent l'appariement),
+       sinon même date (5 min en précision minute, 3 h en précision heure, ±1 jour en précision jour),
+       à condition que la publication de clôture ait paru avant l'enregistrement et que les réactions
+       enregistrées ne dépassent pas 1,25 fois celles de la clôture plus 5 ; puis réactions enregistrées
+       ≤ réactions de clôture et les plus proches. Une égalité parfaite entre deux candidates laisse la
+       publication non appariée ; elle reste comptée (elle a été publiée) et signalée dans les limites."""
+
+    def __init__(self, collecte: list[dict]):
+        self.parent: dict = {}
+        self.non_apparies: set = set()
+        self.refs_ignores = 0
+        # Le lien identique prime : un ref_enregistrement est ignoré si sa cible a sa propre mesure de
+        # clôture la même semaine (c'est une autre publication), ou si la publication qui le porte était
+        # déjà enregistrée sous ce même lien lors d'une capture antérieure.
+        prov, enr = defaultdict(list), defaultdict(list)
+        for l in collecte:
+            n = dept_de(l)
+            if n is None or not l.get("post_url"):
+                continue
+            k = (n, str(l.get("semaine", ""))[:10], url_norm(l["post_url"]))
+            if l.get("role") == "provisoire":
+                prov[k].append(l)
+            elif l.get("role") == "enregistrement":
+                enr[k].append(l)
+        for l in collecte:
+            n, r = dept_de(l), l.get("ref_enregistrement")
+            if n is None or not l.get("post_url") or not r:
+                continue
+            w, u, r = str(l.get("semaine", ""))[:10], url_norm(l["post_url"]), url_norm(r)
+            if u == r:
+                continue
+            deja = l.get("date_iso") and any(e.get("date_iso") and from_iso(e["date_iso"]) < from_iso(l["date_iso"]) - timedelta(hours=6)
+                                              for e in enr[(n, w, u)])
+            if prov[(n, w, r)] or deja:
+                self.refs_ignores += 1
+                continue
+            self.union((n, u), (n, r))
+        groupes: dict = defaultdict(lambda: defaultdict(list))
+        for l in collecte:
+            n = dept_de(l)
+            if n is None or not l.get("post_url") or not l.get("role"):
+                continue
+            groupes[(n, str(l.get("semaine", ""))[:10])][self.find((n, url_norm(l["post_url"])))].append(l)
+        for (n, _), noeuds in groupes.items():
+            self._apparier(n, noeuds)
+
+    def find(self, k):
+        racine = k
+        while self.parent.get(racine, racine) != racine:
+            racine = self.parent[racine]
+        while k != racine:
+            self.parent[k], k = racine, self.parent.get(k, k)
+        return racine
+
+    def union(self, a, b):                        # b (le lien existant) devient la référence
+        ra, rb = self.find(a), self.find(b)
+        if ra != rb:
+            self.parent[ra] = rb
+
+    def _apparier(self, n, noeuds):
+        cloture, orphelins = {}, {}
+        for k, ls in noeuds.items():
+            prov = [l for l in ls if l.get("role") == "provisoire"]
+            if prov:
+                t0 = from_iso(min(str(l["date_iso"]) for l in prov if l.get("date_iso"))) \
+                    if any(l.get("date_iso") for l in prov) else None
+                anterieur = t0 is not None and any(
+                    l.get("role") == "enregistrement" and l.get("date_iso")
+                    and from_iso(l["date_iso"]) < t0 - timedelta(hours=6) for l in ls)
+                if not anterieur:
+                    cloture[k] = (ls, prov[0])
+            elif any(l.get("role") == "enregistrement" for l in ls):
+                orphelins[k] = ls
+        if not orphelins or not any(any(l.get("role") == "provisoire" for l in ls) for ls in noeuds.values()):
+            return                                    # pas de mesure de clôture : rien à apparier
+        if not cloture:
+            self.non_apparies.update(orphelins)
+            return
+        paires = []
+        for ko, lo in orphelins.items():
+            eo = next(l for l in lo if l.get("role") == "enregistrement")
+            num_o = {ident_num(url_norm(l["post_url"])) for l in lo} - {None}
+            t_enr = min(str(l.get("date_iso", "")) for l in lo)
+            cands = []
+            for kc, (lc, pv) in cloture.items():
+                if str(pv.get("date_iso", "")) <= t_enr:
+                    continue                          # la clôture doit être postérieure à l'enregistrement
+                num_c = {ident_num(url_norm(l["post_url"])) for l in lc} - {None}
+                if num_o and num_c:
+                    if num_o & num_c:
+                        cands.append(((-1, 0, 0), kc))
+                    continue                          # deux identifiants numériques différents : posts distincts
+                dc = meilleure_date(lc) or pv
+                prox = compatibles(meilleure_date(lo) or eo, dc)
+                if prox is None:
+                    continue
+                if t_enr and dc.get("date_post"):        # la publication existait lors de l'enregistrement
+                    tp, te = from_iso(dc["date_post"]), from_iso(t_enr)
+                    if (tp.date() > te.date()) if precision(dc) == 2 else (tp > te + timedelta(hours=1)):
+                        continue
+                ro, rc = entier(eo.get("reactions")) or 0, entier(pv.get("reactions")) or 0
+                if ro > 1.25 * rc + 5:
+                    continue                          # beaucoup plus de réactions qu'à la clôture : autre post
+                cands.append(((prox, 0 if ro <= rc else 1, abs(rc - ro)), kc))
+            cands.sort(key=lambda x: x[0])
+            if not cands or (len(cands) > 1 and cands[0][0] == cands[1][0]):
+                continue                              # aucune candidate, ou égalité : non apparié
+            paires += [(cle, ko, kc) for cle, kc in cands]
+        paires.sort(key=lambda x: x[0])
+        pris_o, pris_c = set(), set()
+        for _, ko, kc in paires:
+            if ko in pris_o or kc in pris_c:
+                continue
+            pris_o.add(ko)
+            pris_c.add(kc)
+            self.union(kc, ko)                        # le lien de la capture antérieure reste la référence
+        for ko in orphelins:
+            if ko not in pris_o:
+                self.non_apparies.add(ko)
+
+    def cle(self, n, url):
+        return self.find((n, url_norm(url)))
+
+
+def publications_fb(collecte: list[dict], semaine: datetime, ids: "Identites | None" = None) -> dict[int, dict[str, dict]]:
+    """Pour la semaine : {dept: {publication: {date_post, enregistrement, provisoire, consolide, derniere, disparu}}}.
+    v1.4 : une publication réunit tous les post_url qui la désignent (voir Identites)."""
+    ids = ids or Identites(collecte)
     cle = semaine.strftime("%Y-%m-%d")
-    res: dict[int, dict[str, dict]] = defaultdict(dict)
+    lignes: dict[int, dict] = defaultdict(lambda: defaultdict(list))
     for l in collecte:
         if not l.get("post_url") or str(l.get("semaine", ""))[:10] != cle:
             continue                                   # anciennes lignes sans rôle : hors méthode
         n = dept_de(l)
         if n is None:
             continue
-        p = res[n].setdefault(l["post_url"], {})
-        role = l.get("role", "")
-        if role == "disparu":
-            p["disparu"] = True
-            continue
-        if l.get("date_post"):
-            p.setdefault("date_post", l["date_post"])
-        if l.get("a_verifier"):
-            p["a_verifier"] = True
-        if role in ("enregistrement", "provisoire", "consolide"):
-            p.setdefault(role, l)                     # une seule mesure par rôle (la première)
-        if "reactions" in l and ("derniere" not in p or l.get("date_iso", "") >= p["derniere"].get("date_iso", "")):
-            p["derniere"] = l
+        lignes[n][ids.cle(n, l["post_url"])].append(l)
+    res: dict[int, dict[str, dict]] = defaultdict(dict)
+    for n, pubs in lignes.items():
+        for k, ls in pubs.items():
+            p = res[n].setdefault(k[1], {})
+            p["urls"] = len({url_norm(l["post_url"]) for l in ls})
+            if k in ids.non_apparies and not any(l.get("role") == "provisoire" for l in ls):
+                p["non_apparie"] = True
+            md = meilleure_date(ls)
+            if md:
+                p["date_post"] = md["date_post"]
+            for l in ls:
+                role = l.get("role", "")
+                if role == "disparu":
+                    p["disparu"] = True
+                    continue
+                if l.get("a_verifier"):
+                    p["a_verifier"] = True
+                if role in ("enregistrement", "provisoire", "consolide"):
+                    p.setdefault(role, l)             # une seule mesure par rôle (la première)
+                if "reactions" in l and ("derniere" not in p or l.get("date_iso", "") >= p["derniere"].get("date_iso", "")):
+                    p["derniere"] = l
     return res
 
 
@@ -295,13 +483,18 @@ def main() -> int:
     ab_S, ab_prec = abonnes_semaine(audience, S), abonnes_semaine(audience, Sm1)
     zero = cas_zero(dossier / "cas_zero_abonnes.jsonl")
     collecte = lire_jsonl(dossier / "collecte_fb.jsonl")
-    fb_S, fb_prec = publications_fb(collecte, S), publications_fb(collecte, Sm1)
+    ids = Identites(collecte)
+    fb_S, fb_prec = publications_fb(collecte, S, ids), publications_fb(collecte, Sm1, ids)
+    fus = sum(1 for d_ in fb_S.values() for p in d_.values() if p.get("urls", 1) > 1)
+    print(f"identités : {ids.refs_ignores} liens ref_enregistrement contradictoires ignorés ; "
+          f"{fus} publications de la semaine réunissent plusieurs liens ; "
+          f"{sum(1 for d_ in fb_S.values() for p in d_.values() if p.get('non_apparie'))} non appariées", file=sys.stderr)
     couv = couverture_fb(lire_jsonl(dossier / "couverture_fb.jsonl"), S)
     rimnow, rim_verif = reprises_rimnow(lire_jsonl(dossier / "collecte_rimnow.jsonl"), S, F)
     st = sites(depot, S, F)
 
     depts, limites = [], []
-    tot_ab, tot_posts, tot_site, exacts, avf_fb, disparus = 0, 0, 0, 0, 0, 0
+    tot_ab, tot_posts, tot_site, exacts, avf_fb, disparus, non_apparies = 0, 0, 0, 0, 0, 0, 0
     for d in sorted(ref, key=lambda x: x["n"]):
         n = d["n"]
         r = {"n": n, "nom": d["ar"], "reactivite": NAQSA, "synthese_pour_redaction": {}}
@@ -340,6 +533,7 @@ def main() -> int:
             r["nbPosts"] = len(posts) if capture_ok else f"{len(posts)} (رصد غير مكتمل)"
             tot_posts += len(posts)
             disparus += sum(1 for p in posts.values() if p.get("disparu"))
+            non_apparies += sum(1 for p in posts.values() if p.get("non_apparie"))
             avf_fb += sum(1 for p in posts.values() if p.get("a_verifier"))
             mes = [p.get("provisoire") or p.get("derniere") for p in posts.values()]
             mes = [x for x in mes if x]
@@ -463,6 +657,9 @@ def main() -> int:
                   f"ومنها {exacts} صفحة بعدد متابعين دقيق عند الإغلاق."]
     if avf_fb:
         limites.append(f"{avf_fb} منشورا على فيسبوك يحتاج تاريخه إلى تحقق لقربه من حد الأسبوع.")
+    if non_apparies:
+        limites.append(f"{non_apparies} منشورا على فيسبوك سُجّل في رصد سابق خلال الأسبوع ولم يُعثر على ما يطابقه عند الإغلاق، "
+                       f"وقد احتُسب بقياسه الأول.")
     if disparus:
         limites.append(f"{disparus} منشورا رُصد خلال الأسبوع ثم لم يعد ظاهرا، وقد احتُسب لأنه نُشر فعلا.")
     if rim_verif:
