@@ -1,17 +1,17 @@
 {
-  "derniere_collecte": "2026-12-11T05:30:17Z",
+  "derniere_collecte": "2026-12-11T06:00:21Z",
   "fils": {
     "ar": {
-      "pages": 2,
-      "nouvelles": 3,
+      "pages": 0,
+      "nouvelles": 0,
       "tronquee": false,
-      "erreur": null
+      "erreur": "échec https://www.rimnow.com/now.html : 500 Server Error: Internal Server Error for url: https://www.rimnow.com/now.html"
     },
     "fr": {
-      "pages": 2,
-      "nouvelles": 1,
+      "pages": 0,
+      "nouvelles": 0,
       "tronquee": false,
-      "erreur": null
+      "erreur": "échec https://www.rimnow.com/now-fr : 500 Server Error: Internal Server Error for url: https://www.rimnow.com/now-fr"
     }
   }
 }
