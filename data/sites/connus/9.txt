@@ -34,6 +34,8 @@ https://finances.gov.mr/fr/node/894
 https://finances.gov.mr/fr/node/899
 https://finances.gov.mr/fr/node/900
 https://finances.gov.mr/fr/node/901
+https://finances.gov.mr/fr/node/903
+https://finances.gov.mr/fr/node/904
 https://finances.gov.mr/index%2Ephp/ar/node/28
 https://finances.gov.mr/index%2Ephp/ar/node/29
 https://finances.gov.mr/index%2Ephp/ar/node/30
