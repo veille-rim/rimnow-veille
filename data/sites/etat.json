@@ -11,7 +11,7 @@
    "decouvert_le": "2026-12-12T00:00:24Z",
    "v": 3
   },
-  "derniere_visite_ok": "2026-12-12T10:00:19Z"
+  "derniere_visite_ok": "2026-12-12T11:00:20Z"
  },
  "2": {
   "strategie": {
@@ -21,7 +21,7 @@
    "decouvert_le": "2026-12-12T07:00:36Z",
    "v": 3
   },
-  "derniere_visite_ok": "2026-12-12T10:00:19Z"
+  "derniere_visite_ok": "2026-12-12T11:00:20Z"
  },
  "3": {},
  "4": {
@@ -29,10 +29,10 @@
    "methode": "plan",
    "flux": [],
    "plan": "https://www.diplomatie.gov.mr/sitemap.xml",
-   "decouvert_le": "2026-12-11T10:59:46Z",
+   "decouvert_le": "2026-12-12T11:00:28Z",
    "v": 3
   },
-  "derniere_visite_ok": "2026-12-12T10:00:19Z"
+  "derniere_visite_ok": "2026-12-12T11:00:20Z"
  },
  "5": {},
  "7": {
@@ -43,10 +43,10 @@
     "https://affairesislamiques.mr/rss.xml"
    ],
    "plan": null,
-   "decouvert_le": "2026-12-11T10:59:45Z",
+   "decouvert_le": "2026-12-12T11:00:24Z",
    "v": 3
   },
-  "derniere_visite_ok": "2026-12-12T10:00:19Z"
+  "derniere_visite_ok": "2026-12-12T11:00:20Z"
  },
  "8": {
   "strategie": {
@@ -60,7 +60,7 @@
    "decouvert_le": "2026-12-11T12:00:25Z",
    "v": 3
   },
-  "derniere_visite_ok": "2026-12-12T10:00:19Z"
+  "derniere_visite_ok": "2026-12-12T11:00:20Z"
  },
  "9": {
   "strategie": {
@@ -71,10 +71,10 @@
     "https://www.finances.gov.mr/ar/rss.xml"
    ],
    "plan": null,
-   "decouvert_le": "2026-12-11T10:59:48Z",
+   "decouvert_le": "2026-12-12T11:00:29Z",
    "v": 3
   },
-  "derniere_visite_ok": "2026-12-12T10:00:19Z"
+  "derniere_visite_ok": "2026-12-12T11:00:20Z"
  },
  "10": {
   "strategie": {
@@ -83,30 +83,30 @@
     "https://mfpam.gov.mr/?feed=rss2"
    ],
    "plan": null,
-   "decouvert_le": "2026-12-11T10:59:51Z",
+   "decouvert_le": "2026-12-12T11:00:30Z",
    "v": 3
   },
-  "derniere_visite_ok": "2026-12-12T10:00:21Z"
+  "derniere_visite_ok": "2026-12-12T11:00:24Z"
  },
  "11": {
   "strategie": {
    "methode": "plan",
    "flux": [],
    "plan": "https://www.education.gov.mr/sitemap.xml",
-   "decouvert_le": "2026-12-11T10:59:49Z",
+   "decouvert_le": "2026-12-12T11:00:28Z",
    "v": 3
   },
-  "derniere_visite_ok": "2026-12-12T10:00:22Z"
+  "derniere_visite_ok": "2026-12-12T11:00:24Z"
  },
  "12": {
   "strategie": {
    "methode": "liens",
    "flux": [],
    "plan": null,
-   "decouvert_le": "2026-12-11T10:59:54Z",
+   "decouvert_le": "2026-12-12T11:00:32Z",
    "v": 3
   },
-  "derniere_visite_ok": "2026-12-12T10:00:22Z"
+  "derniere_visite_ok": "2026-12-12T11:00:26Z"
  },
  "13": {},
  "14": {
@@ -114,10 +114,10 @@
    "methode": "plan",
    "flux": [],
    "plan": "https://www.hydraulique.gov.mr/sitemap.xml",
-   "decouvert_le": "2026-12-11T10:59:56Z",
+   "decouvert_le": "2026-12-12T11:00:38Z",
    "v": 3
   },
-  "derniere_visite_ok": "2026-12-12T10:00:24Z"
+  "derniere_visite_ok": "2026-12-12T11:00:29Z"
  },
  "15": {},
  "16": {
@@ -125,10 +125,10 @@
    "methode": "liens",
    "flux": [],
    "plan": null,
-   "decouvert_le": "2026-12-11T10:59:53Z",
+   "decouvert_le": "2026-12-12T11:00:34Z",
    "v": 3
   },
-  "derniere_visite_ok": "2026-12-12T10:00:24Z"
+  "derniere_visite_ok": "2026-12-12T11:00:30Z"
  },
  "17": {
   "strategie": {
@@ -141,7 +141,7 @@
    "decouvert_le": "2026-12-11T12:48:45Z",
    "v": 3
   },
-  "derniere_visite_ok": "2026-12-12T10:00:24Z"
+  "derniere_visite_ok": "2026-12-12T11:00:31Z"
  },
  "18": {
   "strategie": {
@@ -152,10 +152,10 @@
     "https://www.agriculture.gov.mr:443/ar/rss.xml"
    ],
    "plan": "https://www.agriculture.gov.mr:443/sitemap.xml",
-   "decouvert_le": "2026-12-11T10:59:55Z",
+   "decouvert_le": "2026-12-12T11:00:35Z",
    "v": 3
   },
-  "derniere_visite_ok": "2026-12-12T10:00:26Z"
+  "derniere_visite_ok": "2026-12-12T11:00:32Z"
  },
  "19": {
   "strategie": {
@@ -174,10 +174,10 @@
    "methode": "plan",
    "flux": [],
    "plan": "https://www.peches.gov.mr/sitemap.xml",
-   "decouvert_le": "2026-12-11T10:59:59Z",
+   "decouvert_le": "2026-12-12T11:00:39Z",
    "v": 3
   },
-  "derniere_visite_ok": "2026-12-12T10:00:26Z"
+  "derniere_visite_ok": "2026-12-12T11:00:36Z"
  },
  "21": {
   "strategie": {
@@ -191,17 +191,17 @@
    "decouvert_le": "2026-12-11T12:48:57Z",
    "v": 3
   },
-  "derniere_visite_ok": "2026-12-12T10:00:29Z"
+  "derniere_visite_ok": "2026-12-12T11:00:36Z"
  },
  "23": {
   "strategie": {
    "methode": "liens",
    "flux": [],
    "plan": null,
-   "decouvert_le": "2026-12-11T11:00:01Z",
+   "decouvert_le": "2026-12-12T11:00:41Z",
    "v": 3
   },
-  "derniere_visite_ok": "2026-12-12T10:00:29Z"
+  "derniere_visite_ok": "2026-12-12T11:00:37Z"
  },
  "24": {
   "strategie": {
@@ -211,10 +211,10 @@
     "https://habitat.gov.mr/rss.xml"
    ],
    "plan": "https://habitat.gov.mr/sitemap.xml",
-   "decouvert_le": "2026-12-11T11:00:00Z",
+   "decouvert_le": "2026-12-12T11:00:41Z",
    "v": 3
   },
-  "derniere_visite_ok": "2026-12-12T10:00:30Z"
+  "derniere_visite_ok": "2026-12-12T11:00:38Z"
  },
  "25": {},
  "26": {
@@ -235,10 +235,10 @@
     "https://masef.gov.mr/ar/rss.xml"
    ],
    "plan": "https://masef.gov.mr/sitemap.xml",
-   "decouvert_le": "2026-12-11T11:00:05Z",
+   "decouvert_le": "2026-12-12T11:00:45Z",
    "v": 3
   },
-  "derniere_visite_ok": "2026-12-12T10:00:32Z"
+  "derniere_visite_ok": "2026-12-12T11:00:42Z"
  },
  "28": {
   "strategie": {
@@ -248,10 +248,10 @@
     "http://www.environnement.gov.mr/ar/index.php?format=feed&type=atom"
    ],
    "plan": null,
-   "decouvert_le": "2026-12-11T11:00:08Z",
+   "decouvert_le": "2026-12-12T11:00:48Z",
    "v": 3
   },
-  "derniere_visite_ok": "2026-12-12T10:00:33Z"
+  "derniere_visite_ok": "2026-12-12T11:00:42Z"
  },
  "29": {
   "strategie": {
@@ -260,20 +260,20 @@
     "https://msgg.gov.mr/xml/fr/news.xml"
    ],
    "plan": "https://msgg.gov.mr/sitemap.xml",
-   "decouvert_le": "2026-12-11T11:00:08Z",
+   "decouvert_le": "2026-12-12T11:00:49Z",
    "v": 3
   },
-  "derniere_visite_ok": "2026-12-12T10:00:34Z"
+  "derniere_visite_ok": "2026-12-12T11:00:45Z"
  },
  "30": {
   "strategie": {
    "methode": "liens",
    "flux": [],
    "plan": null,
-   "decouvert_le": "2026-12-11T11:00:09Z",
+   "decouvert_le": "2026-12-12T11:00:49Z",
    "v": 3
   },
-  "derniere_visite_ok": "2026-12-12T10:00:37Z"
+  "derniere_visite_ok": "2026-12-12T11:00:45Z"
  },
  "31": {
   "strategie": {
@@ -284,20 +284,20 @@
     "https://cdhahrsc.gov.mr/?feed=rss2"
    ],
    "plan": "https://cdhahrsc.gov.mr/sitemap.xml",
-   "decouvert_le": "2026-12-11T11:00:21Z",
+   "decouvert_le": "2026-12-12T11:01:02Z",
    "v": 3
   },
-  "derniere_visite_ok": "2026-12-12T10:00:37Z"
+  "derniere_visite_ok": "2026-12-12T11:00:49Z"
  },
  "32": {
   "strategie": {
    "methode": "plan",
    "flux": [],
    "plan": "https://csa.gov.mr/sitemap.xml",
-   "decouvert_le": "2026-12-11T11:00:10Z",
+   "decouvert_le": "2026-12-12T11:00:51Z",
    "v": 3
   },
-  "derniere_visite_ok": "2026-12-12T10:00:39Z"
+  "derniere_visite_ok": "2026-12-12T11:00:49Z"
  },
- "_derniere_collecte": "2026-12-12T10:00:19Z"
+ "_derniere_collecte": "2026-12-12T11:00:20Z"
 }
