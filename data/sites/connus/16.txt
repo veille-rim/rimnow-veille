@@ -12,6 +12,7 @@ https://fonctionpublique.gov.mr/ar/accueil?%D9%82%D8%B7%D8%A7%D8%B9-%D8%A7%D9%84
 https://fonctionpublique.gov.mr/ar/accueil?%D9%85%D8%AC%D9%84%D8%B3-%D8%A7%D9%84%D9%88%D8%B2%D8%B1%D8%A7%D8%A1-%D9%8A%D8%B5%D8%A7%D8%AF%D9%82-892=
 https://fonctionpublique.gov.mr/ar/accueil?%D9%88%D8%B2%D9%8A%D8%B1%D8%A9-%D8%A7%D9%84%D9%88%D8%B8%D9%8A%D9%81%D8%A9-653=
 https://fonctionpublique.gov.mr/ar/accueil?%D9%88%D8%B2%D9%8A%D8%B1-%D8%A7%D9%84%D9%88%D8%B8%D9%8A%D9%81%D8%A9-376=
+https://fonctionpublique.gov.mr/ar/accueil?%D9%88%D8%B2%D9%8A%D8%B1-%D8%A7%D9%84%D9%88%D8%B8%D9%8A%D9%81%D8%A9-801=
 https://fonctionpublique.gov.mr/ar/accueil?%D9%88%D8%B2%D9%8A%D8%B1-%D8%A7%D9%84%D9%88%D8%B8%D9%8A%D9%81%D8%A9-822=
 https://fonctionpublique.gov.mr/ar/accueil?%D9%88%D8%B2%D9%8A%D8%B1-%D8%A7%D9%84%D9%88%D8%B8%D9%8A%D9%81%D8%A9=
 https://fonctionpublique.gov.mr/ar/accueil?Cloture-des-travaux-de-l-atelier=
@@ -50,6 +51,8 @@ https://fonctionpublique.gov.mr/ar/node/1494
 https://fonctionpublique.gov.mr/ar/node/1495
 https://fonctionpublique.gov.mr/ar/node/1496
 https://fonctionpublique.gov.mr/ar/node/1497
+https://fonctionpublique.gov.mr/ar/node/1498
+https://fonctionpublique.gov.mr/ar/node/1499
 https://fonctionpublique.gov.mr/ar/plan-depenses
 https://fonctionpublique.gov.mr/ar/publications
 https://fonctionpublique.gov.mr/ar/reglements-application
@@ -67,6 +70,7 @@ https://fonctionpublique.gov.mr/fr/accueil?%D9%82%D8%B7%D8%A7%D8%B9-%D8%A7%D9%84
 https://fonctionpublique.gov.mr/fr/accueil?%D9%85%D8%AC%D9%84%D8%B3-%D8%A7%D9%84%D9%88%D8%B2%D8%B1%D8%A7%D8%A1-%D9%8A%D8%B5%D8%A7%D8%AF%D9%82-892=
 https://fonctionpublique.gov.mr/fr/accueil?%D9%88%D8%B2%D9%8A%D8%B1%D8%A9-%D8%A7%D9%84%D9%88%D8%B8%D9%8A%D9%81%D8%A9-653=
 https://fonctionpublique.gov.mr/fr/accueil?%D9%88%D8%B2%D9%8A%D8%B1-%D8%A7%D9%84%D9%88%D8%B8%D9%8A%D9%81%D8%A9-376=
+https://fonctionpublique.gov.mr/fr/accueil?%D9%88%D8%B2%D9%8A%D8%B1-%D8%A7%D9%84%D9%88%D8%B8%D9%8A%D9%81%D8%A9-801=
 https://fonctionpublique.gov.mr/fr/accueil?%D9%88%D8%B2%D9%8A%D8%B1-%D8%A7%D9%84%D9%88%D8%B8%D9%8A%D9%81%D8%A9-822=
 https://fonctionpublique.gov.mr/fr/accueil?%D9%88%D8%B2%D9%8A%D8%B1-%D8%A7%D9%84%D9%88%D8%B8%D9%8A%D9%81%D8%A9=
 https://fonctionpublique.gov.mr/fr/accueil?Cloture-des-travaux-de-l-atelier=
