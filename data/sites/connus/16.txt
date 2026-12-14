@@ -22,6 +22,7 @@ https://fonctionpublique.gov.mr/ar/accueil?Le-Ministere-de-la-Fonction-1246=
 https://fonctionpublique.gov.mr/ar/accueil?Le-Ministre-de-la-Fonction-1133=
 https://fonctionpublique.gov.mr/ar/accueil?Le-Ministre-de-la-Fonction-240=
 https://fonctionpublique.gov.mr/ar/accueil?debut_articles=330
+https://fonctionpublique.gov.mr/ar/accueil?debut_articles=354
 https://fonctionpublique.gov.mr/ar/actualites?categorie=circulaires
 https://fonctionpublique.gov.mr/ar/administrations-centrales
 https://fonctionpublique.gov.mr/ar/concours-inspecteurs
@@ -81,6 +82,7 @@ https://fonctionpublique.gov.mr/fr/accueil?Le-Ministere-de-la-Fonction-1246=
 https://fonctionpublique.gov.mr/fr/accueil?Le-Ministre-de-la-Fonction-1133=
 https://fonctionpublique.gov.mr/fr/accueil?Le-Ministre-de-la-Fonction-240=
 https://fonctionpublique.gov.mr/fr/accueil?debut_articles=330
+https://fonctionpublique.gov.mr/fr/accueil?debut_articles=354
 https://fonctionpublique.gov.mr/index%2ephp/ar/administrations-centrales
 https://fonctionpublique.gov.mr/index%2ephp/ar/cabinet
 https://fonctionpublique.gov.mr/index%2ephp/ar/guide-fonctionnaire
@@ -128,6 +130,8 @@ https://fonctionpublique.gov.mr/index.php/ar/node/1494
 https://fonctionpublique.gov.mr/index.php/ar/node/1495
 https://fonctionpublique.gov.mr/index.php/ar/node/1496
 https://fonctionpublique.gov.mr/index.php/ar/node/1497
+https://fonctionpublique.gov.mr/index.php/ar/node/1498
+https://fonctionpublique.gov.mr/index.php/ar/node/1499
 https://fonctionpublique.gov.mr/index.php/ar/plan-depenses
 https://fonctionpublique.gov.mr/index.php/ar/publications
 https://fonctionpublique.gov.mr/index.php/ar/reglements-application
