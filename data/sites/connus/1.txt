@@ -54,6 +54,16 @@ https://primature.gov.mr/ar/node/2430
 https://primature.gov.mr/ar/node/2431
 https://primature.gov.mr/ar/node/2432
 https://primature.gov.mr/ar/node/2433
+https://primature.gov.mr/ar/node/2434
+https://primature.gov.mr/ar/node/2435
+https://primature.gov.mr/ar/node/2436
+https://primature.gov.mr/ar/node/2437
+https://primature.gov.mr/ar/node/2438
+https://primature.gov.mr/ar/node/2439
+https://primature.gov.mr/ar/node/2440
+https://primature.gov.mr/ar/node/2441
+https://primature.gov.mr/ar/node/2442
+https://primature.gov.mr/ar/node/2443
 https://primature.gov.mr/ar/node/269
 https://primature.gov.mr/ar/node/469
 https://primature.gov.mr/ar/node/799
@@ -89,6 +99,8 @@ https://primature.gov.mr/index.php/ar/node/2428
 https://primature.gov.mr/index.php/ar/node/2429
 https://primature.gov.mr/index.php/ar/node/2430
 https://primature.gov.mr/index.php/ar/node/2431
+https://primature.gov.mr/index.php/ar/node/2432
+https://primature.gov.mr/index.php/ar/node/2433
 https://primature.gov.mr/index.php/ar/node/269
 https://primature.gov.mr/index.php/ar/node/799
 https://primature.gov.mr/index.php/ar/node/929
