@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """
-Calculs FIGÉS du rapport hebdomadaire (version 1.8, 17/12/2026).
+Calculs FIGÉS du rapport hebdomadaire (version 1.9, 17/12/2026).
+
+1.9 : sites — un article déjà relevé avant le début de la semaine (même département, même titre normalisé,
+titre d'au moins deux mots) puis revu sous une nouvelle adresse n'est plus compté comme publication nouvelle ;
+ces liens sont signalés dans les limites.
 
 1.8 : sites — liens de navigation et de langue écartés (« FR », « عربية », « المزيد », « التفاصيل »…) ;
 liste d'au moins 8 liens découverts d'un coup par comparaison des liens (sans date du site) tenue pour
@@ -46,7 +50,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-VERSION = "1.8"
+VERSION = "1.9"
 UTC = timezone.utc
 DEBUT_VEILLE = datetime(2026, 11, 27, tzinfo=UTC)          # semaine 0 (cas zéro)
 MOIS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغشت",
@@ -440,7 +444,14 @@ def reprises_rimnow(lignes: list[dict], debut: datetime, fin: datetime, par_reun
 NAV_TITRES = {"fr", "ar", "en", "français", "francais", "english", "عربية", "العربية", "عربي", "المزيد", "اقرأ المزيد",
               "المزيد من الأخبار", "التفاصيل", "تفاصيل", "اتصل بنا", "مواقع", "الرئيسية", "accueil", "plus", "lire la suite",
               "en savoir plus", "voir plus", "suite", "more", "read more", "details", "détails"}
-SITES_ECARTES: dict = {"navigation": [], "listes": [], "vus": set()}
+SITES_ECARTES: dict = {"navigation": [], "listes": [], "deja_vus": [], "vus": set()}
+
+
+def titre_cle(t: str) -> str:
+    """v1.9 : forme normalisée d'un titre (sans voyelles brèves, tatwil, ponctuation ni espaces multiples)."""
+    t = re.sub(r"[\u064B-\u0652\u0640]", "", str(t or ""))
+    t = re.sub(r"[«»\"'.,،:؛!?…\-–|()]", " ", t)
+    return " ".join(t.split()).lower()
 SEUIL_LISTE = 8          # liens découverts d'un coup sans date du site : historique de la page, pas des publications
 
 
@@ -507,6 +518,11 @@ def sites(depot: Path, debut: datetime, fin: datetime):
     groupes: dict[str, list[dict]] = defaultdict(list)
     for a in arts:
         groupes[a["cle"]].append(a)
+    # v1.9 : un article déjà relevé avant le début de la semaine (même département, même titre) et revu
+    # sous une nouvelle adresse n'est pas une publication nouvelle. Les titres d'un seul mot (« إعلان », « Avis »)
+    # sont trop génériques pour ce contrôle.
+    anciens = {(a["n"], titre_cle(a.get("titre"))) for a in sv.lire(sv.ARTICLES)
+               if a.get("titre") and from_iso(a["vu_le"]) < debut and not titre_navigation(a.get("titre"))}
     pubs: dict[int, list[dict]] = defaultdict(list)
     frontiere = 0
     for cle, vs in groupes.items():
@@ -517,6 +533,14 @@ def sites(depot: Path, debut: datetime, fin: datetime):
             continue                                  # date inconnue : premier passage
         t = from_iso(dat[0])
         if not (debut <= t < fin):
+            continue
+        titre = next((v["titre"] for v in vs if v["titre"]), "")
+        tc = titre_cle(titre)
+        if len(tc.split()) >= 2 and (vs[0]["n"], tc) in anciens:
+            k = ("deja_vu", vs[0]["n"], tc, t.strftime("%Y-%m-%dT%H:%M:%SZ"))
+            if k not in SITES_ECARTES["vus"]:
+                SITES_ECARTES["vus"].add(k)
+                SITES_ECARTES["deja_vus"].append({"n": vs[0]["n"], "titre": titre, "vu_le": t.strftime("%Y-%m-%dT%H:%M:%SZ")})
             continue
         if dat[1] > 1 and sv.crosses_friday(t - timedelta(minutes=dat[1]), t):
             frontiere += 1
@@ -783,9 +807,16 @@ def main() -> int:
         ec_nav = [a for a in SITES_ECARTES["navigation"] if S <= from_iso(a["vu_le"]) < F]
         ec_lst = [a for a in SITES_ECARTES["listes"] if S <= from_iso(a["vu_le"]) < F]
         nb_lien = lambda k: accord(k, "رابط واحد", "رابطان", "روابط", "رابطا", "رابط")
-        if ec_nav or ec_lst:
-            limites.append(f"المواقع: استُبعد من عدّ المنشورات الجديدة {nb_lien(len(ec_nav))} للتنقل أو لتغيير اللغة، "
-                           f"و{nb_lien(len(ec_lst))} ظهرت دفعة واحدة في صفحة رئيسية (قوائم قديمة).")
+        ec_dv = [a for a in SITES_ECARTES["deja_vus"] if S <= from_iso(a["vu_le"]) < F]
+        parts = []
+        if ec_nav:
+            parts.append(f"{nb_lien(len(ec_nav))} للتنقل أو لتغيير اللغة")
+        if ec_lst:
+            parts.append(f"{nb_lien(len(ec_lst))} ظهرت دفعة واحدة في صفحة رئيسية (قوائم قديمة)")
+        if ec_dv:
+            parts.append(f"{nb_lien(len(ec_dv))} لمقالات رُصدت في أسبوع سابق ثم ظهرت من جديد تحت رابط آخر")
+        if parts:
+            limites.append("المواقع: استُبعد من عدّ المنشورات الجديدة " + "، و".join(parts) + ".")
     else:
         limites.append("بيانات المواقع (المنشورات والإتاحة) غير متاحة هذا الأسبوع.")
 
