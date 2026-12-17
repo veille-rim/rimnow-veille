@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """
-Calculs FIGÉS du rapport hebdomadaire (version 1.7, 17/12/2026).
+Calculs FIGÉS du rapport hebdomadaire (version 1.8, 17/12/2026).
+
+1.8 : sites — liens de navigation et de langue écartés (« FR », « عربية », « المزيد », « التفاصيل »…) ;
+liste d'au moins 8 liens découverts d'un coup par comparaison des liens (sans date du site) tenue pour
+l'historique de la page, non pour des publications ; site hors ligne toute la semaine -> « ناقصة »,
+site redirigé vers un autre domaine toute la semaine -> « غ.م » ; indicateur bilingue suspendu (« غ.م »)
+faute d'appariement fiable des versions arabe et française ; accord des nombres dans les limites.
 
 1.7 : annulations_fb.jsonl (facultatif) écarte des lignes de collecte_fb.jsonl reconnues fausses
 ({semaine, post_url, motif}), sans les modifier ; une page est aussi « complète » pour une semaine W
@@ -40,7 +46,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-VERSION = "1.7"
+VERSION = "1.8"
 UTC = timezone.utc
 DEBUT_VEILLE = datetime(2026, 11, 27, tzinfo=UTC)          # semaine 0 (cas zéro)
 MOIS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغشت",
@@ -431,6 +437,50 @@ def reprises_rimnow(lignes: list[dict], debut: datetime, fin: datetime, par_reun
     return compte, a_verif
 
 
+NAV_TITRES = {"fr", "ar", "en", "français", "francais", "english", "عربية", "العربية", "عربي", "المزيد", "اقرأ المزيد",
+              "المزيد من الأخبار", "التفاصيل", "تفاصيل", "اتصل بنا", "مواقع", "الرئيسية", "accueil", "plus", "lire la suite",
+              "en savoir plus", "voir plus", "suite", "more", "read more", "details", "détails"}
+SITES_ECARTES: dict = {"navigation": [], "listes": [], "vus": set()}
+SEUIL_LISTE = 8          # liens découverts d'un coup sans date du site : historique de la page, pas des publications
+
+
+def titre_navigation(t: str) -> bool:
+    t = " ".join(str(t or "").split()).strip(" .:»«|-").lower()
+    return t in NAV_TITRES or (0 < len(t) <= 3)
+
+
+def etat_site_semaine(mesures: list[dict], n: int) -> str:
+    """v1.8 : « ok » si le site du département a répondu au moins une fois par lui-même dans la semaine,
+    « redirection » s'il n'a répondu qu'en renvoyant vers un autre domaine, « panne » sinon."""
+    ms = [m for m in mesures if m.get("n") == n]
+    if any(m.get("en_ligne") and not m.get("redirige_vers") for m in ms):
+        return "ok"
+    if any(m.get("en_ligne") and m.get("redirige_vers") for m in ms):
+        return "redirection"
+    return "panne"
+
+
+def accord(n: int, un: str, deux: str, pluriel: str, accusatif: str, cent: str) -> str:
+    r = n % 100
+    if r == 1:
+        return f"{milliers(n)} {un}"
+    if r == 2:
+        return f"{milliers(n)} {deux}"
+    if 3 <= r <= 10:
+        return f"{milliers(n)} {pluriel}"
+    if 11 <= r <= 99:
+        return f"{milliers(n)} {accusatif}"
+    return f"{milliers(n)} {cent}"
+
+
+def nb_posts(n: int) -> str:
+    return accord(n, "منشور واحد", "منشوران", "منشورات", "منشورا", "منشور")
+
+
+def nb_couv(n: int) -> str:
+    return accord(n, "تغطية واحدة", "تغطيتان", "تغطيات", "تغطية", "تغطية")
+
+
 def sites(depot: Path, debut: datetime, fin: datetime):
     """Publications et disponibilité des sites, lues dans le dépôt GitHub (sites_veille.py)."""
     if not (depot / "sites_veille.py").exists():
@@ -439,6 +489,21 @@ def sites(depot: Path, debut: datetime, fin: datetime):
     import sites_veille as sv                       # noqa: E402
 
     arts = sv.lire(sv.ARTICLES, debut - timedelta(days=1))
+    # v1.8 : liens de navigation, puis listes découvertes d'un coup (historique de la page)
+    nav = [a for a in arts if titre_navigation(a.get("titre"))]
+    arts = [a for a in arts if not titre_navigation(a.get("titre"))]
+    lots: dict[tuple, list[dict]] = defaultdict(list)
+    for a in arts:
+        if not a.get("date_site") and str(a.get("methode", "")).startswith("liens"):
+            lots[(a["n"], a["vu_le"])].append(a)
+    gros = {id(a) for ls in lots.values() if len(ls) >= SEUIL_LISTE for a in ls}
+    for cle_e, ls_e in (("navigation", nav), ("listes", [a for a in arts if id(a) in gros])):
+        for a in ls_e:                                   # cumul sur tous les appels, sans doublon
+            k = (a.get("id"), a.get("vu_le"))
+            if k not in SITES_ECARTES["vus"]:
+                SITES_ECARTES["vus"].add(k)
+                SITES_ECARTES[cle_e].append(a)
+    arts = [a for a in arts if id(a) not in gros]
     groupes: dict[str, list[dict]] = defaultdict(list)
     for a in arts:
         groupes[a["cle"]].append(a)
@@ -505,8 +570,9 @@ def bilan_semaine(W, ref, audience, zero, collecte, couv_all, rim_lignes, depot)
     if st is None:
         b["sites"] = NAQSA
     else:
-        pubs, _, debut_site, methode, _, _ = st
-        couverts = [n for n in avec_site if debut_site.get(n) is not None and (debut_site[n] <= W or methode.get(n) == "rss")]
+        pubs, mes_w, debut_site, methode, _, _ = st
+        couverts = [n for n in avec_site if debut_site.get(n) is not None and (debut_site[n] <= W or methode.get(n) == "rss")
+                    and etat_site_semaine(mes_w, n) != "panne"]
         b["sites"] = sum(len(pubs.get(n, [])) for n in avec_site) if len(couverts) == len(avec_site) else NAQSA
     b["couv"] = sum(reprises_rimnow(rim_lignes, W, W + timedelta(days=7))[0].values())
     return b
@@ -640,10 +706,13 @@ def main() -> int:
         else:
             pubs, mesures, debut_site, methode, _, _ = st
             sp = pubs.get(n, [])
-            couvert = debut_site.get(n) is not None and (debut_site[n] <= S or methode.get(n) == "rss")
-            if couvert:
+            etat = etat_site_semaine(mesures, n)                                  # v1.8
+            couvert = debut_site.get(n) is not None and (debut_site[n] <= S or methode.get(n) == "rss") and etat == "ok"
+            if etat == "redirection":
+                r.update(sitePosts=NA, siteBilingues=NA, siteTitres=[])
+            elif couvert:
                 r["sitePosts"] = len(sp)
-                r["siteBilingues"] = sum(1 for p in sp if {"ar", "fr"} <= p["langues"])
+                r["siteBilingues"] = NA        # v1.8 : versions AR/FR non appariables de façon fiable
                 r["siteTitres"] = [p["titre"] for p in sorted(sp, key=lambda p: p["date"]) if p["titre"]][:12]
                 tot_site += len(sp)
                 jours_site = {p["date"].date() for p in sp}
@@ -710,7 +779,13 @@ def main() -> int:
                 "temps": (f"{sum(m['secondes'] for m in up) / len(up):.1f}".replace(".", ",") + " ث") if up else "-",
                 "certificat": cert, "anomalies": "؛ ".join(anom) or "-"})
         if frontiere_sites:
-            limites.append(f"{frontiere_sites} منشورا على المواقع ظهر في ساعة تتقاطع مع حد الأسبوع، وتُرك تصنيفها للمراجعة.")
+            limites.append(f"{nb_posts(frontiere_sites)} على المواقع ظهر في ساعة تتقاطع مع حد الأسبوع، وتُرك تصنيفها للمراجعة.")
+        ec_nav = [a for a in SITES_ECARTES["navigation"] if S <= from_iso(a["vu_le"]) < F]
+        ec_lst = [a for a in SITES_ECARTES["listes"] if S <= from_iso(a["vu_le"]) < F]
+        nb_lien = lambda k: accord(k, "رابط واحد", "رابطان", "روابط", "رابطا", "رابط")
+        if ec_nav or ec_lst:
+            limites.append(f"المواقع: استُبعد من عدّ المنشورات الجديدة {nb_lien(len(ec_nav))} للتنقل أو لتغيير اللغة، "
+                           f"و{nb_lien(len(ec_lst))} ظهرت دفعة واحدة في صفحة رئيسية (قوائم قديمة).")
     else:
         limites.append("بيانات المواقع (المنشورات والإتاحة) غير متاحة هذا الأسبوع.")
 
@@ -722,14 +797,14 @@ def main() -> int:
     couverture = [f"فيسبوك: رُصدت {ok} صفحة رصدا كاملا من أصل {nb_fb}، و{inc} رصدا غير مكتمل، و{ech} لم تُرصد؛ "
                   f"ومنها {exacts} صفحة بعدد متابعين دقيق عند الإغلاق."]
     if avf_fb:
-        limites.append(f"{avf_fb} منشورا على فيسبوك يحتاج تاريخه إلى تحقق لقربه من حد الأسبوع.")
+        limites.append(f"{nb_posts(avf_fb)} على فيسبوك يحتاج تاريخه إلى تحقق لقربه من حد الأسبوع.")
     if non_apparies:
-        limites.append(f"{non_apparies} منشورا على فيسبوك سُجّل في رصد سابق خلال الأسبوع ولم يُعثر على ما يطابقه عند الإغلاق، "
+        limites.append(f"{nb_posts(non_apparies)} على فيسبوك سُجّل في رصد سابق خلال الأسبوع ولم يُعثر على ما يطابقه عند الإغلاق، "
                        f"وقد احتُسب بقياسه الأول.")
     if disparus:
-        limites.append(f"{disparus} منشورا رُصد خلال الأسبوع ثم لم يعد ظاهرا، وقد احتُسب لأنه نُشر فعلا.")
+        limites.append(f"{nb_posts(disparus)} رُصد خلال الأسبوع ثم لم يعد ظاهرا، وقد احتُسب لأنه نُشر فعلا.")
     if rim_verif:
-        limites.append(f"{rim_verif} تغطية على المواقع الإخبارية الموريتانية الخاصة تحتاج تاريخها إلى تحقق.")
+        limites.append(f"{nb_couv(rim_verif)} على المواقع الإخبارية الموريتانية الخاصة تحتاج تاريخها إلى تحقق.")
     if numero == 1:
         limites.append("العدد 1 أسبوع انتقالي: بدأ رصد منشورات المواقع الإلكترونية للقطاعات يوم 3 دجمبر 2026؛ "
                        "ولا تُحتسب قبل هذا التاريخ إلا المنشورات المؤرخة في موجز الموقع (RSS)، ويُشار بـ«ناقصة» إلى غيرها.")
