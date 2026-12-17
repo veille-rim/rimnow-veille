@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """
-Calculs FIGÉS du rapport hebdomadaire (version 1.6, 17/12/2026).
+Calculs FIGÉS du rapport hebdomadaire (version 1.7, 17/12/2026).
+
+1.7 : annulations_fb.jsonl (facultatif) écarte des lignes de collecte_fb.jsonl reconnues fausses
+({semaine, post_url, motif}), sans les modifier ; une page est aussi « complète » pour une semaine W
+si une capture du mercredi postérieure à W (entre W+7 j et W+14 j) a atteint le début de W (statut ok).
 
 1.6 : couvertures du département 0 réparties par date de réunion du Conseil (champ "conseil_du"
 des lignes de collecte_rimnow.jsonl) : "conseil" -> "par_reunion".
@@ -36,7 +40,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-VERSION = "1.6"
+VERSION = "1.7"
 UTC = timezone.utc
 DEBUT_VEILLE = datetime(2026, 11, 27, tzinfo=UTC)          # semaine 0 (cas zéro)
 MOIS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغشت",
@@ -349,6 +353,33 @@ def interactions(l: dict) -> int:
     return sum(entier(l.get(k)) or 0 for k in ("reactions", "comments", "partages"))
 
 
+def pages_completes(couv: list[dict], semaine: datetime) -> set[int]:
+    """v1.7 : pages lues jusqu'au début de la semaine W, par la capture de référence du vendredi
+    ou par une capture du mercredi de la semaine suivante (qui remonte jusqu'à W)."""
+    ok = {n for n, l in couverture_fb(couv, semaine).items() if l.get("statut") == "ok"}
+    debut, fin = semaine + timedelta(days=7), semaine + timedelta(days=14)
+    for l in couv:
+        if l.get("capture") != "mercredi" or l.get("statut") != "ok":
+            continue
+        try:
+            t = from_iso(l.get("date_iso", ""))
+        except (ValueError, TypeError):
+            continue
+        n = dept_de(l)
+        if n is not None and debut <= t < fin:
+            ok.add(n)
+    return ok
+
+
+def annuler(collecte: list[dict], dossier: Path) -> tuple[list[dict], int]:
+    """v1.7 : retire les lignes désignées dans annulations_fb.jsonl (même semaine, même post_url)."""
+    ann = {(str(a.get("semaine", ""))[:10], a.get("post_url")) for a in lire_jsonl(dossier / "annulations_fb.jsonl") if a.get("post_url")}
+    if not ann:
+        return collecte, 0
+    garde = [l for l in collecte if (str(l.get("semaine", ""))[:10], l.get("post_url")) not in ann]
+    return garde, len(collecte) - len(garde)
+
+
 def couverture_fb(couv: list[dict], semaine: datetime) -> dict[int, dict]:
     cle = semaine.strftime("%Y-%m-%d")
     res = {}
@@ -462,7 +493,8 @@ def bilan_semaine(W, ref, audience, zero, collecte, couv_all, rim_lignes, depot)
     ok_ab = [n for n in nb_fb if ab.get(n, {}).get("exact") and entier(ab[n].get("followers")) is not None]
     b["abonnes"] = sum(entier(ab[n]["followers"]) for n in nb_fb) if len(ok_ab) == len(nb_fb) else NAQSA
     fb, cv = publications_fb(collecte, W), couverture_fb(couv_all, W)
-    complet = all(cv.get(n, {}).get("statut") == "ok" for n in nb_fb)
+    completes = pages_completes(couv_all, W)                 # v1.7
+    complet = all(n in completes for n in nb_fb)
     posts = [p for n in nb_fb for p in fb.get(n, {}).values()]
     b["posts"] = len(posts) if complet else NAQSA
     mes = [p.get("provisoire") or p.get("derniere") for p in posts]
@@ -506,7 +538,9 @@ def main() -> int:
     audience = lire_jsonl(dossier / "audience_fb.jsonl")
     ab_S, ab_prec = abonnes_semaine(audience, S), abonnes_semaine(audience, Sm1)
     zero = cas_zero(dossier / "cas_zero_abonnes.jsonl")
-    collecte = lire_jsonl(dossier / "collecte_fb.jsonl")
+    collecte, n_annul = annuler(lire_jsonl(dossier / "collecte_fb.jsonl"), dossier)   # v1.7
+    if n_annul:
+        print(f"annulations : {n_annul} lignes de collecte_fb.jsonl écartées (annulations_fb.jsonl)", file=sys.stderr)
     ids = Identites(collecte)
     fb_S, fb_prec = publications_fb(collecte, S, ids), publications_fb(collecte, Sm1, ids)
     fus = sum(1 for d_ in fb_S.values() for p in d_.values() if p.get("urls", 1) > 1)
