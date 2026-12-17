@@ -1,9 +1,9 @@
 // Générateur du rapport hebdomadaire arabe : lit donnees_semaine.json, émet le .docx (seul livrable).
 // Usage : node generer_rapport.js <donnees.json> <sortie.docx>
-// VERSION FIGÉE 3.6 (04/12/2026 ; 3.6 : formulations variées du résumé, « بلغ » une seule fois ; 3.5 : plus aucun marqueur d'enchâssement, sens de lecture laissé à l'algorithme standard ; 3.4 : sens de lecture des chiffres en gras dans les phrases (Word) ; 3.3 : référence « 0001/المرصد », chiffres latins imposés ; 3.1 : interlignes de la page de garde, tableaux insécables ; 3.2 : résumé exécutif en paragraphes, comme au n°0) : mise en page du rapport n°0 (en-tête officiel du Conseiller, couleurs, bandeaux),
+// VERSION FIGÉE 3.7 (17/12/2026 ; 3.7 : ligne 0 « الاجتماع الأسبوعي لمجلس الوزراء » en tête du tableau comparatif, couverture seule ; 3.6 : formulations variées du résumé, « بلغ » une seule fois ; 3.5 : plus aucun marqueur d'enchâssement, sens de lecture laissé à l'algorithme standard ; 3.4 : sens de lecture des chiffres en gras dans les phrases (Word) ; 3.3 : référence « 0001/المرصد », chiffres latins imposés ; 3.1 : interlignes de la page de garde, tableaux insécables ; 3.2 : résumé exécutif en paragraphes, comme au n°0) : mise en page du rapport n°0 (en-tête officiel du Conseiller, couleurs, bandeaux),
 // numérotation propre 0001, rubriques nouvelles en sarcelle. Ne pas modifier pendant la production d'un rapport.
 // Toute évolution = nouvelle version datée, décidée hors production.
-const GENERATEUR_VERSION = '3.6';
+const GENERATEUR_VERSION = '3.7';
 const fs = require('fs');
 const path = require('path');
 const {
@@ -241,6 +241,8 @@ c.push(pageBreak());
 c.push(...H1('ثانيا: الجدول المقارن للقطاعات'));
 const crows = depts.map(d => [String(d.n), d.nom, v(d.abonnes), v(d.abDeltaPct), v(d.nbPosts), v(d.sitePosts),
   v(d.interactions), v(d.taux), v(d.tauxPrecConsolide), v(d.couvertures)]);
+// 3.7 : ligne 0, avant le département 1 ; seule la couverture est renseignée.
+if (D.conseil) crows.unshift(['0', D.conseil.nom, '-', '-', '-', '-', '-', '-', '-', v(D.conseil.couvertures)]);
 c.push(table([480, 1880, 980, 1020, 740, 740, 900, 900, 1000, 978],
   ['م', 'القطاع', 'المتابعون على فيسبوك', 'التغير الأسبوعي للمتابعين', 'منشورات فيسبوك', 'منشورات الموقع',
     'إجمالي التفاعلات (مؤقت)', 'وسيط نسبة التفاعل (مؤقت)', 'وسيط نسبة التفاعل للأسبوع السابق (نهائي)', 'التغطيات على المواقع الإخبارية الموريتانية الخاصة'],

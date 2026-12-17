@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """
-Calculs FIGÉS du rapport hebdomadaire (version 1.4, 11/12/2026).
+Calculs FIGÉS du rapport hebdomadaire (version 1.5, 17/12/2026).
+
+1.5 : département 0 « الاجتماع الأسبوعي لمجلس الوزراء » (couverture seule, champ "conseil") ;
+une ligne de collecte_rimnow.jsonl portant "remplace_dept" annule le rattachement du même titre
+(même titre et même source) aux départements indiqués, sans modifier les lignes existantes.
 
 1.4 : une publication Facebook réunit tous les post_url qui la désignent (champ
 ref_enregistrement, puis appariement par identifiant numérique, date et réactions),
@@ -29,7 +33,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-VERSION = "1.4"
+VERSION = "1.5"
 UTC = timezone.utc
 DEBUT_VEILLE = datetime(2026, 11, 27, tzinfo=UTC)          # semaine 0 (cas zéro)
 MOIS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغشت",
@@ -353,8 +357,22 @@ def couverture_fb(couv: list[dict], semaine: datetime) -> dict[int, dict]:
     return res
 
 
+def _cle_rim(n, l):
+    return (n, " ".join(str(l.get("titre", "")).split()), str(l.get("source", "")).strip())
+
+
 def reprises_rimnow(lignes: list[dict], debut: datetime, fin: datetime) -> tuple[dict[int, int], int]:
     vus, compte, a_verif = set(), defaultdict(int), 0
+    annules = set()                                    # v1.5 : rattachements remplacés par une ligne plus récente
+    for l in lignes:
+        r = l.get("remplace_dept")
+        if r is None:
+            continue
+        for x in (r if isinstance(r, list) else [r]):
+            try:
+                annules.add(_cle_rim(int(x), l))
+            except (TypeError, ValueError):
+                pass
     for l in lignes:
         d = l.get("date_publication") or l.get("date_iso")
         n = dept_de(l)
@@ -366,8 +384,8 @@ def reprises_rimnow(lignes: list[dict], debut: datetime, fin: datetime) -> tuple
             continue
         if not (debut <= t < fin):
             continue
-        k = (n, " ".join(str(l.get("titre", "")).split()), str(l.get("source", "")).strip())
-        if k in vus:
+        k = _cle_rim(n, l)
+        if k in vus or k in annules:
             continue
         vus.add(k)
         compte[n] += 1
@@ -729,6 +747,7 @@ def main() -> int:
            "حصر": date_ar(F) + "، الساعة 00:05", "semaine_debut": S.strftime("%Y-%m-%d"),
            "totaux": {"abonnes_exacts": milliers(tot_ab), "pages_exactes": exacts, "posts_fb": tot_posts,
                       "posts_sites": tot_site, "reprises_rimnow": sum(rimnow.values())},
+           "conseil": {"n": 0, "nom": "الاجتماع الأسبوعي لمجلس الوزراء", "couvertures": rimnow.get(0, 0)},
            "synthese": [], "evolution": evo, "structure": structure, "version_calculs": VERSION, "depts": depts, "disponibilite": dispo, "couverture": couverture, "limites": limites}
     for r in depts:
         r.pop("synthese_pour_redaction", None)
