@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """
-Calculs FIGÉS du rapport hebdomadaire (version 1.5, 17/12/2026).
+Calculs FIGÉS du rapport hebdomadaire (version 1.6, 17/12/2026).
+
+1.6 : couvertures du département 0 réparties par date de réunion du Conseil (champ "conseil_du"
+des lignes de collecte_rimnow.jsonl) : "conseil" -> "par_reunion".
 
 1.5 : département 0 « الاجتماع الأسبوعي لمجلس الوزراء » (couverture seule, champ "conseil") ;
 une ligne de collecte_rimnow.jsonl portant "remplace_dept" annule le rattachement du même titre
@@ -33,7 +36,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-VERSION = "1.5"
+VERSION = "1.6"
 UTC = timezone.utc
 DEBUT_VEILLE = datetime(2026, 11, 27, tzinfo=UTC)          # semaine 0 (cas zéro)
 MOIS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغشت",
@@ -361,7 +364,7 @@ def _cle_rim(n, l):
     return (n, " ".join(str(l.get("titre", "")).split()), str(l.get("source", "")).strip())
 
 
-def reprises_rimnow(lignes: list[dict], debut: datetime, fin: datetime) -> tuple[dict[int, int], int]:
+def reprises_rimnow(lignes: list[dict], debut: datetime, fin: datetime, par_reunion: dict | None = None) -> tuple[dict[int, int], int]:
     vus, compte, a_verif = set(), defaultdict(int), 0
     annules = set()                                    # v1.5 : rattachements remplacés par une ligne plus récente
     for l in lignes:
@@ -389,6 +392,9 @@ def reprises_rimnow(lignes: list[dict], debut: datetime, fin: datetime) -> tuple
             continue
         vus.add(k)
         compte[n] += 1
+        if n == 0 and par_reunion is not None:            # v1.6 : répartition par réunion du Conseil
+            cd = str(l.get("conseil_du") or "")[:10]
+            par_reunion[cd] = par_reunion.get(cd, 0) + 1
         if l.get("a_verifier"):
             a_verif += 1
     return compte, a_verif
@@ -508,7 +514,15 @@ def main() -> int:
           f"{fus} publications de la semaine réunissent plusieurs liens ; "
           f"{sum(1 for d_ in fb_S.values() for p in d_.values() if p.get('non_apparie'))} non appariées", file=sys.stderr)
     couv = couverture_fb(lire_jsonl(dossier / "couverture_fb.jsonl"), S)
-    rimnow, rim_verif = reprises_rimnow(lire_jsonl(dossier / "collecte_rimnow.jsonl"), S, F)
+    conseil_reu: dict[str, int] = {}
+    rimnow, rim_verif = reprises_rimnow(lire_jsonl(dossier / "collecte_rimnow.jsonl"), S, F, conseil_reu)
+    par_reunion = []
+    for cd in sorted(k for k in conseil_reu if k) + ([""] if "" in conseil_reu else []):
+        try:
+            lib = date_ar(datetime.strptime(cd, "%Y-%m-%d"))
+        except ValueError:
+            lib = ""
+        par_reunion.append({"date": cd, "date_ar": lib, "couvertures": conseil_reu[cd], "couvertures_txt": milliers(conseil_reu[cd])})
     st = sites(depot, S, F)
 
     depts, limites = [], []
@@ -747,7 +761,7 @@ def main() -> int:
            "حصر": date_ar(F) + "، الساعة 00:05", "semaine_debut": S.strftime("%Y-%m-%d"),
            "totaux": {"abonnes_exacts": milliers(tot_ab), "pages_exactes": exacts, "posts_fb": tot_posts,
                       "posts_sites": tot_site, "reprises_rimnow": sum(rimnow.values())},
-           "conseil": {"n": 0, "nom": "الاجتماع الأسبوعي لمجلس الوزراء", "couvertures": rimnow.get(0, 0)},
+           "conseil": {"n": 0, "nom": "الاجتماع الأسبوعي لمجلس الوزراء", "couvertures": rimnow.get(0, 0), "par_reunion": par_reunion},
            "synthese": [], "evolution": evo, "structure": structure, "version_calculs": VERSION, "depts": depts, "disponibilite": dispo, "couverture": couverture, "limites": limites}
     for r in depts:
         r.pop("synthese_pour_redaction", None)

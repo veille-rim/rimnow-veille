@@ -1,9 +1,9 @@
 // Générateur du rapport hebdomadaire arabe : lit donnees_semaine.json, émet le .docx (seul livrable).
 // Usage : node generer_rapport.js <donnees.json> <sortie.docx>
-// VERSION FIGÉE 3.7 (17/12/2026 ; 3.7 : ligne 0 « الاجتماع الأسبوعي لمجلس الوزراء » en tête du tableau comparatif, couverture seule ; 3.6 : formulations variées du résumé, « بلغ » une seule fois ; 3.5 : plus aucun marqueur d'enchâssement, sens de lecture laissé à l'algorithme standard ; 3.4 : sens de lecture des chiffres en gras dans les phrases (Word) ; 3.3 : référence « 0001/المرصد », chiffres latins imposés ; 3.1 : interlignes de la page de garde, tableaux insécables ; 3.2 : résumé exécutif en paragraphes, comme au n°0) : mise en page du rapport n°0 (en-tête officiel du Conseiller, couleurs, bandeaux),
+// VERSION FIGÉE 3.8 (17/12/2026 ; 3.8 : sous le tableau comparatif, détail des couvertures de la ligne 0 par réunion du Conseil quand la semaine en compte plusieurs ; 3.7 : ligne 0 « الاجتماع الأسبوعي لمجلس الوزراء » en tête du tableau comparatif, couverture seule ; 3.6 : formulations variées du résumé, « بلغ » une seule fois ; 3.5 : plus aucun marqueur d'enchâssement, sens de lecture laissé à l'algorithme standard ; 3.4 : sens de lecture des chiffres en gras dans les phrases (Word) ; 3.3 : référence « 0001/المرصد », chiffres latins imposés ; 3.1 : interlignes de la page de garde, tableaux insécables ; 3.2 : résumé exécutif en paragraphes, comme au n°0) : mise en page du rapport n°0 (en-tête officiel du Conseiller, couleurs, bandeaux),
 // numérotation propre 0001, rubriques nouvelles en sarcelle. Ne pas modifier pendant la production d'un rapport.
 // Toute évolution = nouvelle version datée, décidée hors production.
-const GENERATEUR_VERSION = '3.7';
+const GENERATEUR_VERSION = '3.8';
 const fs = require('fs');
 const path = require('path');
 const {
@@ -248,6 +248,18 @@ c.push(table([480, 1880, 980, 1020, 740, 740, 900, 900, 1000, 978],
     'إجمالي التفاعلات (مؤقت)', 'وسيط نسبة التفاعل (مؤقت)', 'وسيط نسبة التفاعل للأسبوع السابق (نهائي)', 'التغطيات على المواقع الإخبارية الموريتانية الخاصة'],
   crows, { centerFrom: 2, size: 18, headSize: 15 }));
 c.push(gap(60));
+// 3.8 : ligne 0 couvrant plusieurs réunions du Conseil des ministres dans la même semaine.
+const accordTaghtiya = n => { const r = n % 100;            // règle d'accord : deux derniers chiffres
+  return r === 1 ? 'تغطية واحدة' : r === 2 ? 'تغطيتان' : (r >= 3 && r <= 10) ? 'تغطيات' : 'تغطية'; };
+const reunions = (D.conseil && Array.isArray(D.conseil.par_reunion)) ? D.conseil.par_reunion : [];
+if (reunions.filter(x => x.date).length >= 2) {
+  const k = reunions.filter(x => x.date).length;
+  const nb = k === 2 ? 'اجتماعين' : (k <= 10 ? k + ' اجتماعات' : k + ' اجتماعا');
+  const parts = reunions.map(x => x.couvertures_txt + ' ' + accordTaghtiya(x.couvertures) +
+    (x.date ? ' لاجتماع ' + x.date_ar : ' دون تحديد الاجتماع'));
+  c.push(P('تشمل تغطيات السطر 0 ' + nb + ' لمجلس الوزراء: ' + parts.slice(0, -1).join('، ') + '، و' + parts[parts.length - 1] + '.',
+    { color: TEXT, after: 120 }));
+}
 c.push(...SRC([
   'المصدر: الصفحات الرسمية على فيسبوك، والمواقع الإلكترونية للقطاعات، والمواقع الإخبارية الموريتانية الخاصة.',
   'القيم «المؤقتة» مقيسة لحظة إغلاق الأسبوع (الجمعة 00:00).',
