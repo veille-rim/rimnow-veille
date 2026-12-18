@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """
-Calculs FIGÉS du rapport hebdomadaire (version 1.9, 17/12/2026).
+Calculs FIGÉS du rapport hebdomadaire (version 2.0, 18/12/2026).
+
+2.0 : sites — un article relevé plusieurs fois est daté par sa plus ancienne observation datée, et non par la plus
+précise : un article revu après la clôture de la semaine ne change plus de semaine (les totaux d'une semaine close
+restent stables d'une compilation à l'autre).
 
 1.9 : sites — un article déjà relevé avant le début de la semaine (même département, même titre normalisé,
 titre d'au moins deux mots) puis revu sous une nouvelle adresse n'est plus compté comme publication nouvelle ;
@@ -50,7 +54,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-VERSION = "1.9"
+VERSION = "2.0"
 UTC = timezone.utc
 DEBUT_VEILLE = datetime(2026, 11, 27, tzinfo=UTC)          # semaine 0 (cas zéro)
 MOIS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغشت",
@@ -528,7 +532,10 @@ def sites(depot: Path, debut: datetime, fin: datetime):
     for cle, vs in groupes.items():
         if all(v["historique"] and not v.get("date_site") for v in vs):
             continue
-        dat = min((sv.datation(v) for v in vs), key=lambda x: x[1] if x[1] else 10**9)
+        # v2.0 : la date retenue est la plus ANCIENNE observation datée (date du site ou apparition entre deux
+        # visites), et non la plus précise : un article revu après la clôture ne doit pas changer de semaine.
+        dats = [x for x in (sv.datation(v) for v in vs) if x[1]]
+        dat = min(dats, key=lambda x: from_iso(x[0])) if dats else (vs[0]["vu_le"], 0, "")
         if dat[1] == 0:
             continue                                  # date inconnue : premier passage
         t = from_iso(dat[0])
