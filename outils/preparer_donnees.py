@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """
-Calculs FIGÉS du rapport hebdomadaire (version 2.2, 23/12/2026).
+Calculs FIGÉS du rapport hebdomadaire (version 2.3, 23/12/2026).
+
+2.3 : annulation — une ligne de collecte_rimnow.jsonl portant "annule": true retire du compte toute couverture de même
+titre, même source et même département (titre hors périmètre), sans modifier les lignes existantes ; la ligne
+d'annulation n'est elle-même jamais comptée.
 
 2.2 : intérim — nombre des couvertures d'activités menées par un ministre assurant l'intérim du département :
 lignes de collecte_rimnow.jsonl portant "interim": true (une ligne de « marquage » de même titre, même source et même
@@ -64,7 +68,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-VERSION = "2.2"
+VERSION = "2.3"
 UTC = timezone.utc
 DEBUT_VEILLE = datetime(2026, 11, 27, tzinfo=UTC)          # semaine 0 (cas zéro)
 MOIS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغشت",
@@ -427,6 +431,8 @@ def reprises_rimnow(lignes: list[dict], debut: datetime, fin: datetime, par_reun
     marques_int = set()                                # v2.2 : couvertures d'activités menées par intérim
     for l in lignes:
         n_ = dept_de(l)
+        if l.get("annule") is True and n_ is not None:        # v2.3 : couverture retirée (hors périmètre)
+            annules.add(_cle_rim(n_, l))
         if l.get("autorite_regionale") is True and n_ is not None:
             marques.add(_cle_rim(n_, l))
         if l.get("interim") is True and n_ is not None:
