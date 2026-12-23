@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """
-Calculs FIGÉS du rapport hebdomadaire (version 2.0, 18/12/2026).
+Calculs FIGÉS du rapport hebdomadaire (version 2.1, 23/12/2026).
+
+2.1 : département 6 — nombre des couvertures d'activités des autorités régionales (walis, hakems, chefs
+d'arrondissement, maires, conseils régionaux) : lignes de collecte_rimnow.jsonl portant "autorite_regionale": true
+(une ligne de « marquage » de même titre, même source et même département suffit) -> champ "couvRegionales" du
+département 6, sous-ligne « منها أنشطة للسلطات الجهوية » du tableau comparatif (generer_rapport.js 3.10).
 
 2.0 : sites — un article relevé plusieurs fois est daté par sa plus ancienne observation datée, et non par la plus
 précise : un article revu après la clôture de la semaine ne change plus de semaine (les totaux d'une semaine close
@@ -54,7 +59,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-VERSION = "2.0"
+VERSION = "2.1"
 UTC = timezone.utc
 DEBUT_VEILLE = datetime(2026, 11, 27, tzinfo=UTC)          # semaine 0 (cas zéro)
 MOIS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغشت",
@@ -409,10 +414,15 @@ def _cle_rim(n, l):
     return (n, " ".join(str(l.get("titre", "")).split()), str(l.get("source", "")).strip())
 
 
-def reprises_rimnow(lignes: list[dict], debut: datetime, fin: datetime, par_reunion: dict | None = None) -> tuple[dict[int, int], int]:
+def reprises_rimnow(lignes: list[dict], debut: datetime, fin: datetime, par_reunion: dict | None = None,
+                    regionales: dict | None = None) -> tuple[dict[int, int], int]:
     vus, compte, a_verif = set(), defaultdict(int), 0
     annules = set()                                    # v1.5 : rattachements remplacés par une ligne plus récente
+    marques = set()                                    # v2.1 : couvertures d'activités des autorités régionales
     for l in lignes:
+        n_ = dept_de(l)
+        if l.get("autorite_regionale") is True and n_ is not None:
+            marques.add(_cle_rim(n_, l))
         r = l.get("remplace_dept")
         if r is None:
             continue
@@ -437,6 +447,8 @@ def reprises_rimnow(lignes: list[dict], debut: datetime, fin: datetime, par_reun
             continue
         vus.add(k)
         compte[n] += 1
+        if regionales is not None and k in marques:
+            regionales[n] = regionales.get(n, 0) + 1
         if n == 0 and par_reunion is not None:            # v1.6 : répartition par réunion du Conseil
             cd = str(l.get("conseil_du") or "")[:10]
             par_reunion[cd] = par_reunion.get(cd, 0) + 1
@@ -646,7 +658,8 @@ def main() -> int:
           f"{sum(1 for d_ in fb_S.values() for p in d_.values() if p.get('non_apparie'))} non appariées", file=sys.stderr)
     couv = couverture_fb(lire_jsonl(dossier / "couverture_fb.jsonl"), S)
     conseil_reu: dict[str, int] = {}
-    rimnow, rim_verif = reprises_rimnow(lire_jsonl(dossier / "collecte_rimnow.jsonl"), S, F, conseil_reu)
+    regionales: dict[int, int] = {}
+    rimnow, rim_verif = reprises_rimnow(lire_jsonl(dossier / "collecte_rimnow.jsonl"), S, F, conseil_reu, regionales)
     par_reunion = []
     for cd in sorted(k for k in conseil_reu if k) + ([""] if "" in conseil_reu else []):
         try:
@@ -764,6 +777,8 @@ def main() -> int:
             r["joursSans"] = NAQSA
 
         r["couvertures"] = rimnow.get(n, 0)
+        if n == 6:                                       # v2.1 : sous-ligne des autorités régionales
+            r["couvRegionales"] = regionales.get(6, 0)
         r["constat"] = ""
         depts.append(r)
 

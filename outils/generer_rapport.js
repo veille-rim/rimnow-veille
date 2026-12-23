@@ -1,9 +1,9 @@
 // Générateur du rapport hebdomadaire arabe : lit donnees_semaine.json, émet le .docx (seul livrable).
 // Usage : node generer_rapport.js <donnees.json> <sortie.docx>
-// VERSION FIGÉE 3.8 (17/12/2026 ; 3.8 : sous le tableau comparatif, détail des couvertures de la ligne 0 par réunion du Conseil quand la semaine en compte plusieurs ; 3.7 : ligne 0 « الاجتماع الأسبوعي لمجلس الوزراء » en tête du tableau comparatif, couverture seule ; 3.6 : formulations variées du résumé, « بلغ » une seule fois ; 3.5 : plus aucun marqueur d'enchâssement, sens de lecture laissé à l'algorithme standard ; 3.4 : sens de lecture des chiffres en gras dans les phrases (Word) ; 3.3 : référence « 0001/المرصد », chiffres latins imposés ; 3.1 : interlignes de la page de garde, tableaux insécables ; 3.2 : résumé exécutif en paragraphes, comme au n°0) : mise en page du rapport n°0 (en-tête officiel du Conseiller, couleurs, bandeaux),
+// VERSION FIGÉE 3.10 (23/12/2026 ; 3.10 : sous la ligne du département 6, sous-ligne « منها أنشطة للسلطات الجهوية » (champ couvRegionales, preparer_donnees.py 2.1), avec ses seules couvertures ; 3.9 : une ligne 0 par réunion du Conseil des ministres dans le tableau comparatif, libellée « الاجتماع الأسبوعي لمجلس الوزراء ليوم AAAA/MM/JJ », avec ses seules couvertures ; la phrase de détail sous le tableau est supprimée ; 3.8 : sous le tableau comparatif, détail des couvertures de la ligne 0 par réunion du Conseil quand la semaine en compte plusieurs ; 3.7 : ligne 0 « الاجتماع الأسبوعي لمجلس الوزراء » en tête du tableau comparatif, couverture seule ; 3.6 : formulations variées du résumé, « بلغ » une seule fois ; 3.5 : plus aucun marqueur d'enchâssement, sens de lecture laissé à l'algorithme standard ; 3.4 : sens de lecture des chiffres en gras dans les phrases (Word) ; 3.3 : référence « 0001/المرصد », chiffres latins imposés ; 3.1 : interlignes de la page de garde, tableaux insécables ; 3.2 : résumé exécutif en paragraphes, comme au n°0) : mise en page du rapport n°0 (en-tête officiel du Conseiller, couleurs, bandeaux),
 // numérotation propre 0001, rubriques nouvelles en sarcelle. Ne pas modifier pendant la production d'un rapport.
 // Toute évolution = nouvelle version datée, décidée hors production.
-const GENERATEUR_VERSION = '3.8';
+const GENERATEUR_VERSION = '3.10';
 const fs = require('fs');
 const path = require('path');
 const {
@@ -239,10 +239,27 @@ const g3 = st.length ? [['على المستوى الهيكلي، جاءت الم
 // ---------------------------------------------------------------- Tableau comparatif
 c.push(pageBreak());
 c.push(...H1('ثانيا: الجدول المقارن للقطاعات'));
-const crows = depts.map(d => [String(d.n), d.nom, v(d.abonnes), v(d.abDeltaPct), v(d.nbPosts), v(d.sitePosts),
-  v(d.interactions), v(d.taux), v(d.tauxPrecConsolide), v(d.couvertures)]);
+const crows = depts.flatMap(d => {
+  const l = [[String(d.n), d.nom, v(d.abonnes), v(d.abDeltaPct), v(d.nbPosts), v(d.sitePosts),
+    v(d.interactions), v(d.taux), v(d.tauxPrecConsolide), v(d.couvertures)]];
+  // 3.10 : sous-ligne du département 6 (activités des autorités régionales), comprise dans ses couvertures.
+  if (d.n === 6 && d.couvRegionales != null)
+    l.push(['', 'منها أنشطة للسلطات الجهوية', '-', '-', '-', '-', '-', '-', '-', v(d.couvRegionales)]);
+  return l;
+});
 // 3.7 : ligne 0, avant le département 1 ; seule la couverture est renseignée.
-if (D.conseil) crows.unshift(['0', D.conseil.nom, '-', '-', '-', '-', '-', '-', '-', v(D.conseil.couvertures)]);
+// 3.9 : une ligne 0 par réunion (champ par_reunion), dans l'ordre chronologique ; sans détail, une seule ligne (total).
+if (D.conseil) {
+  const pr = Array.isArray(D.conseil.par_reunion) ? D.conseil.par_reunion.slice() : [];
+  if (pr.length) {
+    pr.sort((a, b) => (a.date ? 0 : 1) - (b.date ? 0 : 1) || String(a.date || '').localeCompare(String(b.date || '')));
+    pr.slice().reverse().forEach(x => crows.unshift(['0',
+      D.conseil.nom + (x.date ? ' ليوم ' + String(x.date).replace(/-/g, '/') : ' (اجتماع غير محدد)'),
+      '-', '-', '-', '-', '-', '-', '-', v(x.couvertures_txt != null ? x.couvertures_txt : x.couvertures)]));
+  } else {
+    crows.unshift(['0', D.conseil.nom, '-', '-', '-', '-', '-', '-', '-', v(D.conseil.couvertures)]);
+  }
+}
 c.push(table([480, 1880, 980, 1020, 740, 740, 900, 900, 1000, 978],
   ['م', 'القطاع', 'المتابعون على فيسبوك', 'التغير الأسبوعي للمتابعين', 'منشورات فيسبوك', 'منشورات الموقع',
     'إجمالي التفاعلات (مؤقت)', 'وسيط نسبة التفاعل (مؤقت)', 'وسيط نسبة التفاعل للأسبوع السابق (نهائي)', 'التغطيات على المواقع الإخبارية الموريتانية الخاصة'],
@@ -252,7 +269,7 @@ c.push(gap(60));
 const accordTaghtiya = n => { const r = n % 100;            // règle d'accord : deux derniers chiffres
   return r === 1 ? 'تغطية واحدة' : r === 2 ? 'تغطيتان' : (r >= 3 && r <= 10) ? 'تغطيات' : 'تغطية'; };
 const reunions = (D.conseil && Array.isArray(D.conseil.par_reunion)) ? D.conseil.par_reunion : [];
-if (reunions.filter(x => x.date).length >= 2) {
+if (false && reunions.filter(x => x.date).length >= 2) {   // 3.9 : remplacé par les lignes 0 par réunion
   const k = reunions.filter(x => x.date).length;
   const nb = k === 2 ? 'اجتماعين' : (k <= 10 ? k + ' اجتماعات' : k + ' اجتماعا');
   const parts = reunions.map(x => x.couvertures_txt + ' ' + accordTaghtiya(x.couvertures) +
