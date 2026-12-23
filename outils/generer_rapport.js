@@ -1,9 +1,9 @@
 // Générateur du rapport hebdomadaire arabe : lit donnees_semaine.json, émet le .docx (seul livrable).
 // Usage : node generer_rapport.js <donnees.json> <sortie.docx>
-// VERSION FIGÉE 3.10 (23/12/2026 ; 3.10 : sous la ligne du département 6, sous-ligne « منها أنشطة للسلطات الجهوية » (champ couvRegionales, preparer_donnees.py 2.1), avec ses seules couvertures ; 3.9 : une ligne 0 par réunion du Conseil des ministres dans le tableau comparatif, libellée « الاجتماع الأسبوعي لمجلس الوزراء ليوم AAAA/MM/JJ », avec ses seules couvertures ; la phrase de détail sous le tableau est supprimée ; 3.8 : sous le tableau comparatif, détail des couvertures de la ligne 0 par réunion du Conseil quand la semaine en compte plusieurs ; 3.7 : ligne 0 « الاجتماع الأسبوعي لمجلس الوزراء » en tête du tableau comparatif, couverture seule ; 3.6 : formulations variées du résumé, « بلغ » une seule fois ; 3.5 : plus aucun marqueur d'enchâssement, sens de lecture laissé à l'algorithme standard ; 3.4 : sens de lecture des chiffres en gras dans les phrases (Word) ; 3.3 : référence « 0001/المرصد », chiffres latins imposés ; 3.1 : interlignes de la page de garde, tableaux insécables ; 3.2 : résumé exécutif en paragraphes, comme au n°0) : mise en page du rapport n°0 (en-tête officiel du Conseiller, couleurs, bandeaux),
+// VERSION FIGÉE 3.11 (23/12/2026 ; 3.11 : sous-ligne « منها أنشطة الوزير بالوكالة عن وزير آخر » (champ couvInterim, preparer_donnees.py 2.2) sous la ligne de tout département dont des activités ont été menées par un ministre assurant l'intérim, dans le tableau comparatif et dans la fiche ; 3.10 : sous la ligne du département 6, sous-ligne « منها أنشطة للسلطات الجهوية » (champ couvRegionales, preparer_donnees.py 2.1), avec ses seules couvertures ; 3.9 : une ligne 0 par réunion du Conseil des ministres dans le tableau comparatif, libellée « الاجتماع الأسبوعي لمجلس الوزراء ليوم AAAA/MM/JJ », avec ses seules couvertures ; la phrase de détail sous le tableau est supprimée ; 3.8 : sous le tableau comparatif, détail des couvertures de la ligne 0 par réunion du Conseil quand la semaine en compte plusieurs ; 3.7 : ligne 0 « الاجتماع الأسبوعي لمجلس الوزراء » en tête du tableau comparatif, couverture seule ; 3.6 : formulations variées du résumé, « بلغ » une seule fois ; 3.5 : plus aucun marqueur d'enchâssement, sens de lecture laissé à l'algorithme standard ; 3.4 : sens de lecture des chiffres en gras dans les phrases (Word) ; 3.3 : référence « 0001/المرصد », chiffres latins imposés ; 3.1 : interlignes de la page de garde, tableaux insécables ; 3.2 : résumé exécutif en paragraphes, comme au n°0) : mise en page du rapport n°0 (en-tête officiel du Conseiller, couleurs, bandeaux),
 // numérotation propre 0001, rubriques nouvelles en sarcelle. Ne pas modifier pendant la production d'un rapport.
 // Toute évolution = nouvelle version datée, décidée hors production.
-const GENERATEUR_VERSION = '3.10';
+const GENERATEUR_VERSION = '3.11';
 const fs = require('fs');
 const path = require('path');
 const {
@@ -245,6 +245,9 @@ const crows = depts.flatMap(d => {
   // 3.10 : sous-ligne du département 6 (activités des autorités régionales), comprise dans ses couvertures.
   if (d.n === 6 && d.couvRegionales != null)
     l.push(['', 'منها أنشطة للسلطات الجهوية', '-', '-', '-', '-', '-', '-', '-', v(d.couvRegionales)]);
+  // 3.11 : sous-ligne de l'intérim, comprise dans les couvertures du département.
+  if (d.couvInterim)
+    l.push(['', 'منها أنشطة الوزير بالوكالة عن وزير آخر', '-', '-', '-', '-', '-', '-', '-', v(d.couvInterim)]);
   return l;
 });
 // 3.7 : ligne 0, avant le département 1 ; seule la couverture est renseignée.
@@ -292,7 +295,7 @@ const axe = t => { const k = Object.keys(AXES).find(k => String(t).startsWith(k)
 depts.forEach((d, idx) => {
   if (idx > 0 && idx % 2 === 0) c.push(pageBreak());
   c.push(...H2('بطاقة ' + d.nom));
-  const rows = [
+  const rows0 = [
     ['أ. الجمهور', 'عدد المتابعين', v(d.abonnes), v(d.abDeltaAbs) + ' (' + v(d.abDeltaPct) + ')', v(d.abCumulPct)],
     ['ب. الإنتاج', 'عدد منشورات الأسبوع على فيسبوك', v(d.nbPosts), NA, NA],
     ['', 'عدد المنشورات الجديدة على الموقع', v(d.sitePosts), NA, NA],
@@ -309,6 +312,9 @@ depts.forEach((d, idx) => {
     ['ه. المواقع الإخبارية الموريتانية الخاصة', 'التغطيات على المواقع الإخبارية الموريتانية الخاصة', v(d.couvertures), NA, NA],
     ['و. الموقع الإلكتروني', 'نسبة إتاحة الموقع (كل الساعات / أوقات الذروة)', v(d.dispoGlobale) + ' / ' + v(d.dispoPointe), NA, NA],
   ];
+  // 3.11 : dans la fiche, sous la ligne des couvertures, celles des activités menées par le ministre par intérim.
+  const rows = rows0.flatMap(r => (d.couvInterim && r[0].startsWith('ه.'))
+    ? [r, ['', 'منها تغطيات لأنشطة الوزير بالوكالة عن وزير آخر', v(d.couvInterim), NA, NA]] : [r]);
   c.push(table([1900, 3138, 1400, 1700, 1500], ['المحور', 'المؤشر', 'القيمة', 'التغيّر الأسبوعي', 'التغير التراكمي منذ 27/11'],
     rows, { axe, centerFrom: 2, size: 20, headSize: 20 }));
   if (d.constat) c.push(P([run('في المجمل، ', { bold: true, color: NAVY }), run(d.constat, { color: TEXT })], { before: 100 }));
