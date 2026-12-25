@@ -1,9 +1,9 @@
 // Générateur du rapport hebdomadaire arabe : lit donnees_semaine.json, émet le .docx (seul livrable).
 // Usage : node generer_rapport.js <donnees.json> <sortie.docx>
-// VERSION FIGÉE 3.14 (25/12/2026 ; 3.14 : disponibilité des sites, explication des « أعطال » comptés et des relevés écartés comme incidents de mesure (preparer_donnees.py 2.6) ; 3.13 : colonne « التراكمي منذ 27/11 » des fiches : variation des abonnés depuis le 27/11, et cumul depuis le début de la veille des publications, des interactions, des publications des sites et des couvertures (champ cumuls, preparer_donnees.py 2.5), avec une phrase d'explication en tête des fiches ; 3.12 : colonne « التغيّر الأسبوعي » des fiches renseignée pour les publications, les interactions, les وسيط نسبة التفاعل (en points), les publications des sites et les couvertures (champ variations, preparer_donnees.py 2.4) ; 3.11 : sous-ligne « منها أنشطة الوزير بالوكالة عن وزير آخر » (champ couvInterim, preparer_donnees.py 2.2) sous la ligne de tout département dont des activités ont été menées par un ministre assurant l'intérim, dans le tableau comparatif et dans la fiche ; 3.10 : sous la ligne du département 6, sous-ligne « منها أنشطة للسلطات الجهوية » (champ couvRegionales, preparer_donnees.py 2.1), avec ses seules couvertures ; 3.9 : une ligne 0 par réunion du Conseil des ministres dans le tableau comparatif, libellée « الاجتماع الأسبوعي لمجلس الوزراء ليوم AAAA/MM/JJ », avec ses seules couvertures ; la phrase de détail sous le tableau est supprimée ; 3.8 : sous le tableau comparatif, détail des couvertures de la ligne 0 par réunion du Conseil quand la semaine en compte plusieurs ; 3.7 : ligne 0 « الاجتماع الأسبوعي لمجلس الوزراء » en tête du tableau comparatif, couverture seule ; 3.6 : formulations variées du résumé, « بلغ » une seule fois ; 3.5 : plus aucun marqueur d'enchâssement, sens de lecture laissé à l'algorithme standard ; 3.4 : sens de lecture des chiffres en gras dans les phrases (Word) ; 3.3 : référence « 0001/المرصد », chiffres latins imposés ; 3.1 : interlignes de la page de garde, tableaux insécables ; 3.2 : résumé exécutif en paragraphes, comme au n°0) : mise en page du rapport n°0 (en-tête officiel du Conseiller, couleurs, bandeaux),
+// VERSION FIGÉE 3.15 (25/12/2026 ; 3.15 : cohérence des sites, fréquence des relevés « مرة كل ساعة على الأقل », ligne « منها منشورات باللغتين » retirée des fiches (indicateur suspendu depuis preparer_donnees.py 1.8) et méthodologie mise à jour (preparer_donnees.py 2.7) ; 3.14 : disponibilité des sites, explication des « أعطال » comptés et des relevés écartés comme incidents de mesure (preparer_donnees.py 2.6) ; 3.13 : colonne « التراكمي منذ 27/11 » des fiches : variation des abonnés depuis le 27/11, et cumul depuis le début de la veille des publications, des interactions, des publications des sites et des couvertures (champ cumuls, preparer_donnees.py 2.5), avec une phrase d'explication en tête des fiches ; 3.12 : colonne « التغيّر الأسبوعي » des fiches renseignée pour les publications, les interactions, les وسيط نسبة التفاعل (en points), les publications des sites et les couvertures (champ variations, preparer_donnees.py 2.4) ; 3.11 : sous-ligne « منها أنشطة الوزير بالوكالة عن وزير آخر » (champ couvInterim, preparer_donnees.py 2.2) sous la ligne de tout département dont des activités ont été menées par un ministre assurant l'intérim, dans le tableau comparatif et dans la fiche ; 3.10 : sous la ligne du département 6, sous-ligne « منها أنشطة للسلطات الجهوية » (champ couvRegionales, preparer_donnees.py 2.1), avec ses seules couvertures ; 3.9 : une ligne 0 par réunion du Conseil des ministres dans le tableau comparatif, libellée « الاجتماع الأسبوعي لمجلس الوزراء ليوم AAAA/MM/JJ », avec ses seules couvertures ; la phrase de détail sous le tableau est supprimée ; 3.8 : sous le tableau comparatif, détail des couvertures de la ligne 0 par réunion du Conseil quand la semaine en compte plusieurs ; 3.7 : ligne 0 « الاجتماع الأسبوعي لمجلس الوزراء » en tête du tableau comparatif, couverture seule ; 3.6 : formulations variées du résumé, « بلغ » une seule fois ; 3.5 : plus aucun marqueur d'enchâssement, sens de lecture laissé à l'algorithme standard ; 3.4 : sens de lecture des chiffres en gras dans les phrases (Word) ; 3.3 : référence « 0001/المرصد », chiffres latins imposés ; 3.1 : interlignes de la page de garde, tableaux insécables ; 3.2 : résumé exécutif en paragraphes, comme au n°0) : mise en page du rapport n°0 (en-tête officiel du Conseiller, couleurs, bandeaux),
 // numérotation propre 0001, rubriques nouvelles en sarcelle. Ne pas modifier pendant la production d'un rapport.
 // Toute évolution = nouvelle version datée, décidée hors production.
-const GENERATEUR_VERSION = '3.14';
+const GENERATEUR_VERSION = '3.15';
 const fs = require('fs');
 const path = require('path');
 const {
@@ -306,7 +306,6 @@ depts.forEach((d, idx) => {
     ['أ. الجمهور', 'عدد المتابعين', v(d.abonnes), v(d.abDeltaAbs) + ' (' + v(d.abDeltaPct) + ')', v(d.abCumulPct)],
     ['ب. الإنتاج', 'عدد منشورات الأسبوع على فيسبوك', v(d.nbPosts), vr('nbPosts'), vc('nbPosts')],
     ['', 'عدد المنشورات الجديدة على الموقع', v(d.sitePosts), vr('sitePosts'), vc('sitePosts')],
-    ['', 'منها منشورات باللغتين', v(d.siteBilingues), NA, NA],
     ['', 'عدد الأيام دون نشر (كل القنوات)', v(d.joursSans), NA, NA],
     ['ج. التفاعل (الأسبوع الحالي، مؤقت)', 'إجمالي ردود الفعل', v(d.reactions), vr('reactions'), vc('reactions')],
     ['', 'إجمالي التعليقات', v(d.comments), vr('comments'), vc('comments')],
@@ -331,7 +330,7 @@ depts.forEach((d, idx) => {
 c.push(pageBreak());
 c.push(...H1('رابعا: إتاحة المواقع الإلكترونية للقطاعات', NEW));
 const DS = D.disponibilite || {};
-c.push(P('تُقاس إتاحة كل موقع مرة كل ساعة طوال الأسبوع، ويُفرد قياس الساعة العاشرة صباحا والساعة الثامنة مساء بوصفهما وقتي ذروة.', { color: TEXT, after: 40 }));
+c.push(P('تُقاس إتاحة كل موقع مرة كل ساعة على الأقل طوال الأسبوع، ويُفرد قياس الساعة العاشرة صباحا والساعة الثامنة مساء بوصفهما وقتي ذروة.', { color: TEXT, after: 40 }));
 c.push(P('الموقع «متاح» إذا عرض صفحته الرئيسية في أقل من 25 ثانية؛ وتُعدّ صفحة الصيانة عدم إتاحة.', { color: TEXT, after: 40 }));
 c.push(P('وهذه ملاحظات عمومية يمكن لأي زائر التحقق منها، ولا تتضمن أي اختبار أمني.', { color: TEXT, after: 120 }));
 if (DS.resume) c.push(P(DS.resume, { color: TEXT, after: 160 }));
@@ -345,7 +344,7 @@ if (drows.length) {
   c.push(P('بيانات الإتاحة: ناقصة.', { size: SMALL }));
 }
 c.push(gap(60));
-c.push(...SRC(['المصدر: قياسات ساعية لصفحات المواقع الرئيسية.', '«لا موقع»: القطاع لا يملك موقعا.', '«غير مقيس»: لم يُجرَ أي قياس في الفترة.',
+c.push(...SRC(['المصدر: قياسات تُجرى مرة كل ساعة على الأقل لصفحات المواقع الرئيسية.', '«لا موقع»: القطاع لا يملك موقعا.', '«غير مقيس»: لم يُجرَ أي قياس في الفترة.',
   '«100%»: نجحت جميع القياسات؛ ويُذكر عدد القياسات التي تعذّر فيها الوصول إلى الموقع في عمود الملاحظات.',
   'يُستبعد من الحساب كل قياس تعذّر فيه الوصول في الوقت نفسه إلى ثلاثة مواقع أو أكثر متاحة عادة، لأن مصدره أداة القياس لا المواقع.']));
 
@@ -357,7 +356,8 @@ c.push(...H1('الملحق: المنهجية والحدود'));
   'المتابعون: العدد الدقيق المقيس لحظة إغلاق الأسبوع؛ وتُحسب التغيرات بالأرقام فقط دون أي وصف تقييمي.',
   'التفاعل: مجموع ردود الفعل والتعليقات والمشاركات. نسبة التفاعل لكل منشور = تفاعلاته مقسومة على عدد متابعي الصفحة عند الإغلاق؛ ويُعرض وسيط هذه النسب.',
   'القيمة «المؤقتة» مقيسة عند إغلاق الأسبوع، و«النهائية» بعد ستة أيام على الأقل من النشر، وهي المعتمدة في المقارنة بين الأسابيع.',
-  'الإنتاج: يُعدّ المنشور الصادر باللغتين منشورا واحدا، ويُذكر ازدواج اللغة مؤشرا نوعيا. وتُحسب أيام عدم النشر على كل القنوات مجتمعة (فيسبوك والموقع).',
+  'الإنتاج: يُعدّ المنشور الصادر باللغتين منشورا واحدا. وتُحسب أيام عدم النشر على كل القنوات مجتمعة (فيسبوك والموقع).',
+  'المواقع الإلكترونية للقطاعات: يُعدّ عدد المنشورات «ناقصة» إذا تعذّر قياسه، ومن ذلك الموقع الذي لم يُرصد عليه أي مقال منذ بدء المتابعة؛ ولا يُحتسب عدد المنشورات الصادرة باللغتين على المواقع، لتعذّر المطابقة الموثوقة بين نسختيها العربية والفرنسية.',
   'التغطيات: الأخبار المنشورة على المواقع الإخبارية الموريتانية الخاصة عن نشاط القطاع خلال الأسبوع؛ ويُعدّ الخبر الواحد تغطية واحدة لكل موقع.',
   'لا يُستخدم في هذا التقرير أي مقياس من قبيل «القيمة الإعلانية المعادلة»، انسجاما مع مبادئ برشلونة 4.0 الصادرة عن الرابطة الدولية لقياس الاتصال وتقييمه (AMEC).',
   'جُمعت البيانات من مصادر متاحة للعموم، ولا يُحفظ أي اسم أو تعليق لمواطن.',

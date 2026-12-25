@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """
-Calculs FIGÉS du rapport hebdomadaire (version 2.6, 25/12/2026).
+Calculs FIGÉS du rapport hebdomadaire (version 2.7, 25/12/2026).
+
+2.7 : sites — un site sur lequel aucun article n'a jamais été relevé depuis le début du suivi (articles.jsonl du dépôt)
+n'est pas tenu pour mesuré : son nombre de publications est « ناقصة » (et non 0), ses jours sans publication aussi,
+dans les fiches, le tableau comparatif, les variations, les cumuls et le total du résumé ; ces sites sont signalés
+dans les limites. Les autres chiffres ne changent pas.
 
 2.6 : disponibilité des sites — (1) incidents de mesure : une tournée de relevés (relevés espacés de moins de 2 min) où au moins 3 sites habituellement
 disponibles (en ligne dans au moins 90 % des relevés de la semaine) sont en échec est attribué à l'outil de mesure et
@@ -91,7 +96,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-VERSION = "2.6"
+VERSION = "2.7"
 UTC = timezone.utc
 DEBUT_VEILLE = datetime(2026, 11, 27, tzinfo=UTC)          # semaine 0 (cas zéro)
 MOIS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغشت",
@@ -500,6 +505,7 @@ NAV_TITRES = {"fr", "ar", "en", "français", "francais", "english", "عربية"
               "المزيد من الأخبار", "التفاصيل", "تفاصيل", "اتصل بنا", "مواقع", "الرئيسية", "accueil", "plus", "lire la suite",
               "en savoir plus", "voir plus", "suite", "more", "read more", "details", "détails"}
 SITES_ECARTES: dict = {"navigation": [], "listes": [], "deja_vus": [], "vus": set(), "incidents": set()}
+SITES_RELEVES: set = set()   # v2.7 : sites sur lesquels au moins un article a été relevé depuis le début du suivi
 INCIDENT_MIN_SITES = 3    # v2.6 : sites habituellement disponibles en échec au même relevé -> incident de mesure
 SEUIL_HABITUEL = 0.9      # v2.6 : « habituellement disponible » = en ligne dans au moins 90 % des relevés
 
@@ -648,6 +654,7 @@ def sites(depot: Path, debut: datetime, fin: datetime):
         pubs[vs[0]["n"]].append({"date": t, "langues": {v["langue"] for v in vs},
                                  "titre": next((v["titre"] for v in vs if v["titre"]), "")})
 
+    SITES_RELEVES.update(a["n"] for a in sv.lire(sv.ARTICLES))                     # v2.7
     mesures = ecarter_incidents([m for m in sv.lire(sv.DISPO, debut) if debut <= from_iso(m["t"]) < fin])   # v2.6
     debut_site: dict[int, datetime] = {}
     methode: dict[int, str] = {}
@@ -696,7 +703,7 @@ def bilan_semaine(W, ref, audience, zero, collecte, couv_all, rim_lignes, depot)
         b["sites"] = NAQSA
     else:
         pubs, mes_w, debut_site, methode, _, _ = st
-        couverts = [n for n in avec_site if debut_site.get(n) is not None and (debut_site[n] <= W or methode.get(n) == "rss")
+        couverts = [n for n in avec_site if n in SITES_RELEVES and debut_site.get(n) is not None and (debut_site[n] <= W or methode.get(n) == "rss")
                     and etat_site_semaine(mes_w, n) != "panne"]
         b["sites"] = sum(len(pubs.get(n, [])) for n in avec_site) if len(couverts) == len(avec_site) else NAQSA
     b["couv"] = sum(reprises_rimnow(rim_lignes, W, W + timedelta(days=7))[0].values())
@@ -748,7 +755,7 @@ def valeurs_semaine(W, ref, audience, zero, collecte, couv_all, rim_lignes, depo
         if d.get("site") and st is not None:
             pubs, mes_w, debut_site, methode, _, _ = st
             etat = etat_site_semaine(mes_w, n)
-            if etat != "redirection" and debut_site.get(n) is not None and (debut_site[n] <= W or methode.get(n) == "rss") and etat == "ok":
+            if etat != "redirection" and n in SITES_RELEVES and debut_site.get(n) is not None and (debut_site[n] <= W or methode.get(n) == "rss") and etat == "ok":
                 v["sitePosts"] = len(pubs.get(n, []))
     return res
 
@@ -913,7 +920,7 @@ def main() -> int:
             pubs, mesures, debut_site, methode, _, _ = st
             sp = pubs.get(n, [])
             etat = etat_site_semaine(mesures, n)                                  # v1.8
-            couvert = debut_site.get(n) is not None and (debut_site[n] <= S or methode.get(n) == "rss") and etat == "ok"
+            couvert = n in SITES_RELEVES and debut_site.get(n) is not None and (debut_site[n] <= S or methode.get(n) == "rss") and etat == "ok"
             if etat == "redirection":
                 r.update(sitePosts=NA, siteBilingues=NA, siteTitres=[])
             elif couvert:
@@ -1005,6 +1012,11 @@ def main() -> int:
             parts.append(f"{nb_lien(len(ec_dv))} لمقالات رُصدت في أسبوع سابق ثم ظهرت من جديد تحت رابط آخر")
         if parts:
             limites.append("المواقع: استُبعد من عدّ المنشورات الجديدة " + "، و".join(parts) + ".")
+        jamais = [d_["n"] for d_ in sorted(ref, key=lambda x: x["n"]) if d_.get("site") and d_["n"] not in SITES_RELEVES
+                  and etat_site_semaine(mesures, d_["n"]) == "ok"]                                    # v2.7
+        if jamais:
+            limites.append("المواقع: لم يُرصد أي مقال منذ بدء المتابعة على مواقع القطاعات ذات الأرقام "
+                           + " و".join(str(x) for x in jamais) + "، مع أنها متاحة؛ فعُدّ عدد منشوراتها «ناقصة» لا صفرا.")
         inc = sorted(t for t in SITES_ECARTES["incidents"] if S <= from_iso(t + ":00Z") < F)   # v2.6
         if inc:
             limites.append("الإتاحة: استُبعدت من القياس جولات " + "، ".join(f"{t[8:10]}/{t[5:7]} الساعة {t[11:16]}" for t in inc)
