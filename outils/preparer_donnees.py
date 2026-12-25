@@ -1,6 +1,13 @@
 #!/usr/bin/env python3
 """
-Calculs FIGÉS du rapport hebdomadaire (version 2.5, 25/12/2026).
+Calculs FIGÉS du rapport hebdomadaire (version 2.6, 25/12/2026).
+
+2.6 : disponibilité des sites — (1) incidents de mesure : une tournée de relevés (relevés espacés de moins de 2 min) où au moins 3 sites habituellement
+disponibles (en ligne dans au moins 90 % des relevés de la semaine) sont en échec est attribué à l'outil de mesure et
+écarté pour tous les sites (taux, temps de réponse, observations, indicateur structurel) ; ces relevés sont signalés
+dans les limites. (2) « 100% » n'est affiché que si aucun relevé n'a échoué, « 0% » que si aucun n'a réussi ; sinon le
+taux a une décimale (99,7%). (3) l'observation « أعطال » est remplacée par le nombre de relevés en échec, accordé
+(عطل واحد، عطلان، 3 أعطال، 11 عطلا). Les autres chiffres ne changent pas.
 
 2.5 : fiches des départements — cumul depuis le début de la veille (semaine du 27/11/2026) des publications Facebook,
 des réactions, commentaires, partages et interactions provisoires (somme des valeurs hebdomadaires), des interactions
@@ -84,7 +91,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-VERSION = "2.5"
+VERSION = "2.6"
 UTC = timezone.utc
 DEBUT_VEILLE = datetime(2026, 11, 27, tzinfo=UTC)          # semaine 0 (cas zéro)
 MOIS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغشت",
@@ -492,7 +499,50 @@ def reprises_rimnow(lignes: list[dict], debut: datetime, fin: datetime, par_reun
 NAV_TITRES = {"fr", "ar", "en", "français", "francais", "english", "عربية", "العربية", "عربي", "المزيد", "اقرأ المزيد",
               "المزيد من الأخبار", "التفاصيل", "تفاصيل", "اتصل بنا", "مواقع", "الرئيسية", "accueil", "plus", "lire la suite",
               "en savoir plus", "voir plus", "suite", "more", "read more", "details", "détails"}
-SITES_ECARTES: dict = {"navigation": [], "listes": [], "deja_vus": [], "vus": set()}
+SITES_ECARTES: dict = {"navigation": [], "listes": [], "deja_vus": [], "vus": set(), "incidents": set()}
+INCIDENT_MIN_SITES = 3    # v2.6 : sites habituellement disponibles en échec au même relevé -> incident de mesure
+SEUIL_HABITUEL = 0.9      # v2.6 : « habituellement disponible » = en ligne dans au moins 90 % des relevés
+
+
+def ecarter_incidents(mesures: list[dict]) -> list[dict]:
+    """v2.6 : retire les relevés (même minute) où au moins INCIDENT_MIN_SITES sites habituellement disponibles
+    sont en échec : l'échec simultané vient de l'outil de mesure, non des sites."""
+    tot, ok = defaultdict(int), defaultdict(int)
+    for m in mesures:
+        tot[m["n"]] += 1
+        ok[m["n"]] += 1 if m["en_ligne"] else 0
+    habituels = {n for n in tot if ok[n] >= SEUIL_HABITUEL * tot[n]}
+    # une « tournée » de relevés interroge les sites l'un après l'autre et peut chevaucher deux minutes :
+    # les relevés séparés de moins de 2 minutes appartiennent à la même tournée, datée par son premier relevé.
+    tournee, debut_t, prec = {}, None, None
+    for m in sorted(mesures, key=lambda m: from_iso(m["t"])):
+        t = from_iso(m["t"])
+        if prec is None or (t - prec).total_seconds() > 120:
+            debut_t = str(m["t"])[:16]
+        tournee[id(m)] = debut_t
+        prec = t
+    echecs = defaultdict(set)
+    for m in mesures:
+        if not m["en_ligne"] and m["n"] in habituels:
+            echecs[tournee[id(m)]].add(m["n"])
+    incidents = {t for t, ns in echecs.items() if len(ns) >= INCIDENT_MIN_SITES}
+    SITES_ECARTES["incidents"] |= incidents
+    return [m for m in mesures if tournee[id(m)] not in incidents]
+
+
+def taux_dispo(ok: int, tot: int) -> str:
+    """v2.6 : « 100% » seulement sans aucun échec, « 0% » seulement sans aucune réussite ; sinon une décimale."""
+    if ok == tot:
+        return "100%"
+    if ok == 0:
+        return "0%"
+    s = f"{100 * ok / tot:.1f}"
+    s = "99.9" if s == "100.0" else "0.1" if s == "0.0" else s
+    return s.replace(".", ",") + "%"
+
+
+def nb_pannes(n: int) -> str:
+    return accord(n, "عطل واحد", "عطلان", "أعطال", "عطلا", "عطل")
 
 
 def titre_cle(t: str) -> str:
@@ -598,7 +648,7 @@ def sites(depot: Path, debut: datetime, fin: datetime):
         pubs[vs[0]["n"]].append({"date": t, "langues": {v["langue"] for v in vs},
                                  "titre": next((v["titre"] for v in vs if v["titre"]), "")})
 
-    mesures = [m for m in sv.lire(sv.DISPO, debut) if debut <= from_iso(m["t"]) < fin]
+    mesures = ecarter_incidents([m for m in sv.lire(sv.DISPO, debut) if debut <= from_iso(m["t"]) < fin])   # v2.6
     debut_site: dict[int, datetime] = {}
     methode: dict[int, str] = {}
     for m in sorted(sv.lire(sv.DISPO), key=lambda m: m["t"]):
@@ -876,8 +926,8 @@ def main() -> int:
                 r.update(sitePosts=NAQSA, siteBilingues=NAQSA, siteTitres=[])
             ms = [x for x in mesures if x["n"] == n]
             pt = [x for x in ms if from_iso(x["t"]).hour in (10, 20)]
-            r["dispoGlobale"] = pct(100 * sum(x["en_ligne"] for x in ms) / len(ms), 0, False) if ms else "غير مقيس"
-            r["dispoPointe"] = pct(100 * sum(x["en_ligne"] for x in pt) / len(pt), 0, False) if pt else "غير مقيس"
+            r["dispoGlobale"] = taux_dispo(sum(x["en_ligne"] for x in ms), len(ms)) if ms else "غير مقيس"
+            r["dispoPointe"] = taux_dispo(sum(x["en_ligne"] for x in pt), len(pt)) if pt else "غير مقيس"
 
         # --- jours sans publication, tous canaux confondus
         fb_connu = (not d.get("fb")) or capture_ok
@@ -926,16 +976,18 @@ def main() -> int:
             pannes = sorted({str(m.get("code") or m.get("erreur")) for m in ms if not m["en_ligne"]})
             if any(m.get("erreur") == "page de maintenance" for m in ms):
                 anom.append("صفحة صيانة")
-            if [p for p in pannes if p not in ("200", "page de maintenance")]:
-                anom.append("أعطال")
+            k_p = sum(1 for m in ms if not m["en_ligne"]
+                      and str(m.get("code") or m.get("erreur")) not in ("200", "page de maintenance"))
+            if k_p:                                                     # v2.6 : nombre de relevés en échec
+                anom.append(nb_pannes(k_p))
             redir = sorted({m["redirige_vers"] for m in ms if m.get("redirige_vers")})
             if redir:
                 anom.append("يحيل إلى " + "، ".join(redir))
             dispo["lignes"].append({
                 "n": n, "nom": d["ar"], "site": str(d["site"]).split("://")[-1].removeprefix("www.").rstrip("/"),
                 "releves": len(ms),
-                "globale": pct(100 * len(up) / len(ms), 0, False) if ms else "غير مقيس",
-                "pointe": pct(100 * sum(m["en_ligne"] for m in pt) / len(pt), 0, False) if pt else "غير مقيس",
+                "globale": taux_dispo(len(up), len(ms)) if ms else "غير مقيس",
+                "pointe": taux_dispo(sum(m["en_ligne"] for m in pt), len(pt)) if pt else "غير مقيس",
                 "temps": (f"{sum(m['secondes'] for m in up) / len(up):.1f}".replace(".", ",") + " ث") if up else "-",
                 "certificat": cert, "anomalies": "؛ ".join(anom) or "-"})
         if frontiere_sites:
@@ -953,6 +1005,10 @@ def main() -> int:
             parts.append(f"{nb_lien(len(ec_dv))} لمقالات رُصدت في أسبوع سابق ثم ظهرت من جديد تحت رابط آخر")
         if parts:
             limites.append("المواقع: استُبعد من عدّ المنشورات الجديدة " + "، و".join(parts) + ".")
+        inc = sorted(t for t in SITES_ECARTES["incidents"] if S <= from_iso(t + ":00Z") < F)   # v2.6
+        if inc:
+            limites.append("الإتاحة: استُبعدت من القياس جولات " + "، ".join(f"{t[8:10]}/{t[5:7]} الساعة {t[11:16]}" for t in inc)
+                           + f"، لتعذّر الوصول فيها في الوقت نفسه إلى {INCIDENT_MIN_SITES} مواقع أو أكثر متاحة عادة.")
     else:
         limites.append("بيانات المواقع (المنشورات والإتاحة) غير متاحة هذا الأسبوع.")
 
