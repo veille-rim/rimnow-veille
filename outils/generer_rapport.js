@@ -1,9 +1,9 @@
 // Générateur du rapport hebdomadaire arabe : lit donnees_semaine.json, émet le .docx (seul livrable).
 // Usage : node generer_rapport.js <donnees.json> <sortie.docx>
-// VERSION FIGÉE 3.15 (25/12/2026 ; 3.15 : cohérence des sites, fréquence des relevés « مرة كل ساعة على الأقل », ligne « منها منشورات باللغتين » retirée des fiches (indicateur suspendu depuis preparer_donnees.py 1.8) et méthodologie mise à jour (preparer_donnees.py 2.7) ; 3.14 : disponibilité des sites, explication des « أعطال » comptés et des relevés écartés comme incidents de mesure (preparer_donnees.py 2.6) ; 3.13 : colonne « التراكمي منذ 27/11 » des fiches : variation des abonnés depuis le 27/11, et cumul depuis le début de la veille des publications, des interactions, des publications des sites et des couvertures (champ cumuls, preparer_donnees.py 2.5), avec une phrase d'explication en tête des fiches ; 3.12 : colonne « التغيّر الأسبوعي » des fiches renseignée pour les publications, les interactions, les وسيط نسبة التفاعل (en points), les publications des sites et les couvertures (champ variations, preparer_donnees.py 2.4) ; 3.11 : sous-ligne « منها أنشطة الوزير بالوكالة عن وزير آخر » (champ couvInterim, preparer_donnees.py 2.2) sous la ligne de tout département dont des activités ont été menées par un ministre assurant l'intérim, dans le tableau comparatif et dans la fiche ; 3.10 : sous la ligne du département 6, sous-ligne « منها أنشطة للسلطات الجهوية » (champ couvRegionales, preparer_donnees.py 2.1), avec ses seules couvertures ; 3.9 : une ligne 0 par réunion du Conseil des ministres dans le tableau comparatif, libellée « الاجتماع الأسبوعي لمجلس الوزراء ليوم AAAA/MM/JJ », avec ses seules couvertures ; la phrase de détail sous le tableau est supprimée ; 3.8 : sous le tableau comparatif, détail des couvertures de la ligne 0 par réunion du Conseil quand la semaine en compte plusieurs ; 3.7 : ligne 0 « الاجتماع الأسبوعي لمجلس الوزراء » en tête du tableau comparatif, couverture seule ; 3.6 : formulations variées du résumé, « بلغ » une seule fois ; 3.5 : plus aucun marqueur d'enchâssement, sens de lecture laissé à l'algorithme standard ; 3.4 : sens de lecture des chiffres en gras dans les phrases (Word) ; 3.3 : référence « 0001/المرصد », chiffres latins imposés ; 3.1 : interlignes de la page de garde, tableaux insécables ; 3.2 : résumé exécutif en paragraphes, comme au n°0) : mise en page du rapport n°0 (en-tête officiel du Conseiller, couleurs, bandeaux),
+// VERSION FIGÉE 3.16 (25/12/2026 ; 3.16 : libellés « عند إغلاق الأسبوع » remplacés par l'heure réelle des relevés (« يوم الجمعة نحو الساعة 04:00 ») et phrase d'avertissement quand l'heure des relevés change d'une semaine à l'autre (champ avertissement_horaire, preparer_donnees.py 2.8) ; 3.15 : cohérence des sites, fréquence des relevés « مرة كل ساعة على الأقل », ligne « منها منشورات باللغتين » retirée des fiches (indicateur suspendu depuis preparer_donnees.py 1.8) et méthodologie mise à jour (preparer_donnees.py 2.7) ; 3.14 : disponibilité des sites, explication des « أعطال » comptés et des relevés écartés comme incidents de mesure (preparer_donnees.py 2.6) ; 3.13 : colonne « التراكمي منذ 27/11 » des fiches : variation des abonnés depuis le 27/11, et cumul depuis le début de la veille des publications, des interactions, des publications des sites et des couvertures (champ cumuls, preparer_donnees.py 2.5), avec une phrase d'explication en tête des fiches ; 3.12 : colonne « التغيّر الأسبوعي » des fiches renseignée pour les publications, les interactions, les وسيط نسبة التفاعل (en points), les publications des sites et les couvertures (champ variations, preparer_donnees.py 2.4) ; 3.11 : sous-ligne « منها أنشطة الوزير بالوكالة عن وزير آخر » (champ couvInterim, preparer_donnees.py 2.2) sous la ligne de tout département dont des activités ont été menées par un ministre assurant l'intérim, dans le tableau comparatif et dans la fiche ; 3.10 : sous la ligne du département 6, sous-ligne « منها أنشطة للسلطات الجهوية » (champ couvRegionales, preparer_donnees.py 2.1), avec ses seules couvertures ; 3.9 : une ligne 0 par réunion du Conseil des ministres dans le tableau comparatif, libellée « الاجتماع الأسبوعي لمجلس الوزراء ليوم AAAA/MM/JJ », avec ses seules couvertures ; la phrase de détail sous le tableau est supprimée ; 3.8 : sous le tableau comparatif, détail des couvertures de la ligne 0 par réunion du Conseil quand la semaine en compte plusieurs ; 3.7 : ligne 0 « الاجتماع الأسبوعي لمجلس الوزراء » en tête du tableau comparatif, couverture seule ; 3.6 : formulations variées du résumé, « بلغ » une seule fois ; 3.5 : plus aucun marqueur d'enchâssement, sens de lecture laissé à l'algorithme standard ; 3.4 : sens de lecture des chiffres en gras dans les phrases (Word) ; 3.3 : référence « 0001/المرصد », chiffres latins imposés ; 3.1 : interlignes de la page de garde, tableaux insécables ; 3.2 : résumé exécutif en paragraphes, comme au n°0) : mise en page du rapport n°0 (en-tête officiel du Conseiller, couleurs, bandeaux),
 // numérotation propre 0001, rubriques nouvelles en sarcelle. Ne pas modifier pendant la production d'un rapport.
 // Toute évolution = nouvelle version datée, décidée hors production.
-const GENERATEUR_VERSION = '3.15';
+const GENERATEUR_VERSION = '3.16';
 const fs = require('fs');
 const path = require('path');
 const {
@@ -183,9 +183,9 @@ const compare = (e, ref) => { const k = nComp++ % 4; return [
 // Formulations variées et figées (une par indicateur) : le verbe « بلغ » n'est employé qu'une fois. Le nombre suit
 // toujours son nom (« ما عدده … ») pour éviter tout accord du nom avec le nombre. Aucun mot d'appréciation.
 const SUJET = {     // indicateur -> [début de phrase, nom court pour la phrase « pas de comparaison »]
-  abonnes: ['بلغ مجموع متابعي الصفحات القطاعية على فيسبوك عند إغلاق الأسبوع ', 'المتابعين'],
+  abonnes: ['بلغ مجموع متابعي الصفحات القطاعية على فيسبوك، مقيسا يوم الجمعة نحو الساعة 04:00، ', 'المتابعين'],
   posts:   ['وأحصى الرصد من منشورات هذه الصفحات خلال الأسبوع ما عدده ', 'المنشورات'],
-  prov:    ['ووصل إجمالي تفاعلاتها المؤقتة، مقيسة عند إغلاق الأسبوع، إلى ', 'التفاعلات المؤقتة'],
+  prov:    ['ووصل إجمالي تفاعلاتها المؤقتة، مقيسة يوم الجمعة نحو الساعة 04:00، إلى ', 'التفاعلات المؤقتة'],
   sites:   ['ونشرت المواقع الإلكترونية للقطاعات خلال الأسبوع ما عدده ', 'منشورات المواقع'],
   couv:    ['وسُجّل على المواقع الإخبارية الموريتانية الخاصة ما عدده ', 'التغطيات'],
 };
@@ -193,7 +193,7 @@ const SUITE = { sites: ' من المنشورات الجديدة', couv: ' من �
 const INCOMPLET = {
   abonnes: 'لم يكتمل هذا الأسبوع قياس متابعي الصفحات القطاعية على فيسبوك.',
   posts: 'لم يكتمل هذا الأسبوع قياس منشورات الصفحات القطاعية على فيسبوك.',
-  prov: 'ولم يكتمل قياس التفاعلات المؤقتة عند إغلاق الأسبوع.',
+  prov: 'ولم يكتمل قياس التفاعلات المؤقتة.',
   sites: 'لم يكتمل هذا الأسبوع قياس المنشورات الجديدة على المواقع الإلكترونية للقطاعات.',
   couv: 'ولم يكتمل قياس التغطيات على المواقع الإخبارية الموريتانية الخاصة.',
 };
@@ -233,7 +233,9 @@ const g2 = groupeEvo(['sites', 'couv']);
 const st = (D.structure || []).filter(e => !MANQUE(e.valeur));
 const g3 = st.length ? [['على المستوى الهيكلي، جاءت المؤشرات على النحو الآتي: ',
   ...st.flatMap((e, i) => [(i ? '؛ ' : '') + e.libelle.replace(/^عدد /, '') + ': ', B(e.valeur)]), '.']] : [];
-[g1, g2, g3].forEach(g => { if (g.length) c.push(paragraphe(g)); });
+// 3.16 : avertissement (heure des relevés changée) placé juste après le paragraphe des abonnés et des interactions
+[g1, g2, g3].forEach((g, i) => { if (g.length) c.push(paragraphe(g));
+  if (i === 0 && D.avertissement_horaire) c.push(P(D.avertissement_horaire, { color: TEXT, after: 160, line: 400 })); });
 (D.synthese || []).forEach(t => c.push(P(t, { color: TEXT, after: 160, line: 400 })));
 
 // ---------------------------------------------------------------- Tableau comparatif
@@ -282,7 +284,7 @@ if (false && reunions.filter(x => x.date).length >= 2) {   // 3.9 : remplacé pa
 }
 c.push(...SRC([
   'المصدر: الصفحات الرسمية على فيسبوك، والمواقع الإلكترونية للقطاعات، والمواقع الإخبارية الموريتانية الخاصة.',
-  'القيم «المؤقتة» مقيسة لحظة إغلاق الأسبوع (الجمعة 00:00).',
+  'القيم «المؤقتة» مقيسة يوم الجمعة التالي لنهاية الأسبوع نحو الساعة 04:00.',
   'القيم «النهائية» مقيسة بعد ستة أيام على الأقل من النشر، وهي المعتمدة في المقارنة بين الأسابيع.',
   'في غياب أهداف اتصالية معلنة، يقارن هذا الجدول دون أن يرتّب.']));
 
@@ -353,9 +355,9 @@ c.push(pageBreak());
 c.push(...H1('الملحق: المنهجية والحدود'));
 [
   'الأسبوع المرجعي من الجمعة 00:00 إلى الخميس 23:59 بتوقيت نواكشوط.',
-  'المتابعون: العدد الدقيق المقيس لحظة إغلاق الأسبوع؛ وتُحسب التغيرات بالأرقام فقط دون أي وصف تقييمي.',
-  'التفاعل: مجموع ردود الفعل والتعليقات والمشاركات. نسبة التفاعل لكل منشور = تفاعلاته مقسومة على عدد متابعي الصفحة عند الإغلاق؛ ويُعرض وسيط هذه النسب.',
-  'القيمة «المؤقتة» مقيسة عند إغلاق الأسبوع، و«النهائية» بعد ستة أيام على الأقل من النشر، وهي المعتمدة في المقارنة بين الأسابيع.',
+  'المتابعون: العدد الدقيق المقيس يوم الجمعة التالي لنهاية الأسبوع نحو الساعة 04:00؛ وتُحسب التغيرات بالأرقام فقط دون أي وصف تقييمي.',
+  'التفاعل: مجموع ردود الفعل والتعليقات والمشاركات. نسبة التفاعل لكل منشور = تفاعلاته مقسومة على عدد متابعي الصفحة يوم القياس؛ ويُعرض وسيط هذه النسب.',
+  'القيمة «المؤقتة» مقيسة يوم الجمعة التالي لنهاية الأسبوع نحو الساعة 04:00، و«النهائية» بعد ستة أيام على الأقل من النشر، وهي المعتمدة في المقارنة بين الأسابيع.',
   'الإنتاج: يُعدّ المنشور الصادر باللغتين منشورا واحدا. وتُحسب أيام عدم النشر على كل القنوات مجتمعة (فيسبوك والموقع).',
   'المواقع الإلكترونية للقطاعات: يُعدّ عدد المنشورات «ناقصة» إذا تعذّر قياسه، ومن ذلك الموقع الذي لم يُرصد عليه أي مقال منذ بدء المتابعة؛ ولا يُحتسب عدد المنشورات الصادرة باللغتين على المواقع، لتعذّر المطابقة الموثوقة بين نسختيها العربية والفرنسية.',
   'التغطيات: الأخبار المنشورة على المواقع الإخبارية الموريتانية الخاصة عن نشاط القطاع خلال الأسبوع؛ ويُعدّ الخبر الواحد تغطية واحدة لكل موقع.',

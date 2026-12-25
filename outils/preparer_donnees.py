@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """
-Calculs FIGÉS du rapport hebdomadaire (version 2.7, 25/12/2026).
+Calculs FIGÉS du rapport hebdomadaire (version 2.8, 25/12/2026).
+
+2.8 : heure réelle des relevés — si l'heure médiane des relevés exacts d'abonnés (audience_fb.jsonl) de la semaine
+diffère de plus d'une heure de celle de la semaine précédente, champ "avertissement_horaire" (phrase prête à
+afficher, sous les comparaisons du résumé, generer_rapport.js 3.16) : les variations des abonnés et des interactions
+provisoires portent alors sur 7 jours et quelques heures. Libellés « عند إغلاق الأسبوع » remplacés par l'heure réelle
+du relevé (« يوم الجمعة نحو الساعة 04:00 ») dans "evolution" et "couverture". Les chiffres ne changent pas.
 
 2.7 : sites — un site sur lequel aucun article n'a jamais été relevé depuis le début du suivi (articles.jsonl du dépôt)
 n'est pas tenu pour mesuré : son nombre de publications est « ناقصة » (et non 0), ses jours sans publication aussi,
@@ -96,7 +102,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-VERSION = "2.7"
+VERSION = "2.8"
 UTC = timezone.utc
 DEBUT_VEILLE = datetime(2026, 11, 27, tzinfo=UTC)          # semaine 0 (cas zéro)
 MOIS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغشت",
@@ -1030,7 +1036,7 @@ def main() -> int:
     inc = sum(1 for v in couv.values() if v.get("statut") == "incomplete")
     ech = nb_fb - ok - inc
     couverture = [f"فيسبوك: رُصدت {ok} صفحة رصدا كاملا من أصل {nb_fb}، و{inc} رصدا غير مكتمل، و{ech} لم تُرصد؛ "
-                  f"ومنها {exacts} صفحة بعدد متابعين دقيق عند الإغلاق."]
+                  f"ومنها {exacts} صفحة بعدد متابعين دقيق."]
     if avf_fb:
         limites.append(f"{nb_posts(avf_fb)} على فيسبوك يحتاج تاريخه إلى تحقق لقربه من حد الأسبوع.")
     if non_apparies:
@@ -1051,10 +1057,10 @@ def main() -> int:
          for w in (S, Sm1, Sm1 - timedelta(days=7))}
     bS, b1, b2 = B[S], B[Sm1], B[Sm1 - timedelta(days=7)]
     evo = [
-        {"cle": "abonnes", "libelle": "مجموع متابعي الصفحات القطاعية على فيسبوك عند إغلاق الأسبوع", "S": affiche(bS["abonnes"]), "S1": affiche(b1["abonnes"]),
+        {"cle": "abonnes", "libelle": "مجموع متابعي الصفحات القطاعية على فيسبوك، مقيسا يوم الجمعة نحو الساعة 04:00", "S": affiche(bS["abonnes"]), "S1": affiche(b1["abonnes"]),
          **evolution(bS["abonnes"], b1["abonnes"])},
         {"cle": "posts", "libelle": "عدد منشورات الصفحات القطاعية على فيسبوك", "S": affiche(bS["posts"]), "S1": affiche(b1["posts"]), **evolution(bS["posts"], b1["posts"])},
-        {"cle": "prov", "libelle": "إجمالي التفاعلات المؤقتة مع هذه المنشورات، مقيسة عند إغلاق الأسبوع", "S": affiche(bS["prov"]), "S1": affiche(b1["prov"]),
+        {"cle": "prov", "libelle": "إجمالي التفاعلات المؤقتة مع هذه المنشورات، مقيسة يوم الجمعة نحو الساعة 04:00", "S": affiche(bS["prov"]), "S1": affiche(b1["prov"]),
          **evolution(bS["prov"], b1["prov"])},
         {"cle": "final", "libelle": "إجمالي التفاعلات النهائية مع منشورات الأسبوع السابق على فيسبوك", "S": affiche(b1["final"]),
          "S1": affiche(b2["final"]), **evolution(b1["final"], b2["final"])},
@@ -1100,7 +1106,21 @@ def main() -> int:
          "valeur": f"{sum(1 for d in avec_site if not hote(d['site']).endswith('.gov.mr'))} من أصل {len(avec_site)}"},
     ]
 
-    out = {"numero": str(numero), "reference": f"{numero:04d}", "emission": F.strftime("%d/%m/%Y"),
+    # --- v2.8 : heure réelle des relevés d'abonnés (semaine S et S-7)
+    def heure_mediane(ab):
+        hs = sorted((from_iso(l["date_iso"]) - (from_iso(l["date_iso"]).replace(hour=0, minute=0, second=0, microsecond=0))).total_seconds()
+                    / 60 for l in ab.values() if l.get("exact") and l.get("date_iso"))
+        return hs[len(hs) // 2] if hs else None
+    h0, h1 = heure_mediane(ab_S), heure_mediane(ab_prec)
+    avert = ""
+    if h0 is not None and h1 is not None and abs(h0 - h1) > 60:
+        q = lambda m: int(round(m / 15) * 15) % 1440
+        hh = lambda m: f"{q(m) // 60:02d}:{q(m) % 60:02d}"
+        ecart_h = int(round(abs(h0 - h1) / 60))
+        avert = (f"قيس المتابعون والتفاعلات المؤقتة هذا الأسبوع يوم الجمعة نحو الساعة {hh(h0)}، "
+                 f"وفي الأسبوع السابق نحو الساعة {hh(h1)}؛ فتشمل الفوارق المذكورة أعلاه سبعة أيام و"
+                 + accord(ecart_h, "ساعة واحدة", "ساعتين", "ساعات", "ساعة", "ساعة") + " تقريبا.")
+    out = {"numero": str(numero), "avertissement_horaire": avert, "reference": f"{numero:04d}", "emission": F.strftime("%d/%m/%Y"),
            "suivant": {"numero": str(numero + 1), "du": date_ar(F), "au": date_ar(F + timedelta(days=6))}, "du": date_ar(S), "au": date_ar(F - timedelta(days=1)),
            "حصر": date_ar(F) + "، الساعة 00:05", "semaine_debut": S.strftime("%Y-%m-%d"),
            "totaux": {"abonnes_exacts": milliers(tot_ab), "pages_exactes": exacts, "posts_fb": tot_posts,
