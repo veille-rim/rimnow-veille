@@ -1,9 +1,9 @@
 // Générateur du rapport hebdomadaire arabe : lit donnees_semaine.json, émet le .docx (seul livrable).
 // Usage : node generer_rapport.js <donnees.json> <sortie.docx>
-// VERSION FIGÉE 3.12 (25/12/2026 ; 3.12 : colonne « التغيّر الأسبوعي » des fiches renseignée pour les publications, les interactions, les وسيط نسبة التفاعل (en points), les publications des sites et les couvertures (champ variations, preparer_donnees.py 2.4) ; 3.11 : sous-ligne « منها أنشطة الوزير بالوكالة عن وزير آخر » (champ couvInterim, preparer_donnees.py 2.2) sous la ligne de tout département dont des activités ont été menées par un ministre assurant l'intérim, dans le tableau comparatif et dans la fiche ; 3.10 : sous la ligne du département 6, sous-ligne « منها أنشطة للسلطات الجهوية » (champ couvRegionales, preparer_donnees.py 2.1), avec ses seules couvertures ; 3.9 : une ligne 0 par réunion du Conseil des ministres dans le tableau comparatif, libellée « الاجتماع الأسبوعي لمجلس الوزراء ليوم AAAA/MM/JJ », avec ses seules couvertures ; la phrase de détail sous le tableau est supprimée ; 3.8 : sous le tableau comparatif, détail des couvertures de la ligne 0 par réunion du Conseil quand la semaine en compte plusieurs ; 3.7 : ligne 0 « الاجتماع الأسبوعي لمجلس الوزراء » en tête du tableau comparatif, couverture seule ; 3.6 : formulations variées du résumé, « بلغ » une seule fois ; 3.5 : plus aucun marqueur d'enchâssement, sens de lecture laissé à l'algorithme standard ; 3.4 : sens de lecture des chiffres en gras dans les phrases (Word) ; 3.3 : référence « 0001/المرصد », chiffres latins imposés ; 3.1 : interlignes de la page de garde, tableaux insécables ; 3.2 : résumé exécutif en paragraphes, comme au n°0) : mise en page du rapport n°0 (en-tête officiel du Conseiller, couleurs, bandeaux),
+// VERSION FIGÉE 3.13 (25/12/2026 ; 3.13 : colonne « التراكمي منذ 27/11 » des fiches : variation des abonnés depuis le 27/11, et cumul depuis le début de la veille des publications, des interactions, des publications des sites et des couvertures (champ cumuls, preparer_donnees.py 2.5), avec une phrase d'explication en tête des fiches ; 3.12 : colonne « التغيّر الأسبوعي » des fiches renseignée pour les publications, les interactions, les وسيط نسبة التفاعل (en points), les publications des sites et les couvertures (champ variations, preparer_donnees.py 2.4) ; 3.11 : sous-ligne « منها أنشطة الوزير بالوكالة عن وزير آخر » (champ couvInterim, preparer_donnees.py 2.2) sous la ligne de tout département dont des activités ont été menées par un ministre assurant l'intérim, dans le tableau comparatif et dans la fiche ; 3.10 : sous la ligne du département 6, sous-ligne « منها أنشطة للسلطات الجهوية » (champ couvRegionales, preparer_donnees.py 2.1), avec ses seules couvertures ; 3.9 : une ligne 0 par réunion du Conseil des ministres dans le tableau comparatif, libellée « الاجتماع الأسبوعي لمجلس الوزراء ليوم AAAA/MM/JJ », avec ses seules couvertures ; la phrase de détail sous le tableau est supprimée ; 3.8 : sous le tableau comparatif, détail des couvertures de la ligne 0 par réunion du Conseil quand la semaine en compte plusieurs ; 3.7 : ligne 0 « الاجتماع الأسبوعي لمجلس الوزراء » en tête du tableau comparatif, couverture seule ; 3.6 : formulations variées du résumé, « بلغ » une seule fois ; 3.5 : plus aucun marqueur d'enchâssement, sens de lecture laissé à l'algorithme standard ; 3.4 : sens de lecture des chiffres en gras dans les phrases (Word) ; 3.3 : référence « 0001/المرصد », chiffres latins imposés ; 3.1 : interlignes de la page de garde, tableaux insécables ; 3.2 : résumé exécutif en paragraphes, comme au n°0) : mise en page du rapport n°0 (en-tête officiel du Conseiller, couleurs, bandeaux),
 // numérotation propre 0001, rubriques nouvelles en sarcelle. Ne pas modifier pendant la production d'un rapport.
 // Toute évolution = nouvelle version datée, décidée hors production.
-const GENERATEUR_VERSION = '3.12';
+const GENERATEUR_VERSION = '3.13';
 const fs = require('fs');
 const path = require('path');
 const {
@@ -289,6 +289,8 @@ c.push(...SRC([
 // ---------------------------------------------------------------- Fiches
 c.push(pageBreak());
 c.push(...H1('ثالثا: بطاقات القطاعات'));
+// 3.13 : explication de la colonne des cumuls
+c.push(P('يتضمن عمود «التراكمي منذ 27/11» في كل بطاقة نسبة تغيّر عدد المتابعين منذ 27/11/2026، ومجموع القيم الأسبوعية للمؤشرات الأخرى منذ الأسبوع الأول للرصد (من 27/11/2026 إلى 03/12/2026)، وحتى الأسبوع السابق بالنسبة إلى التفاعلات النهائية. وإذا لم يُقَس المؤشر في جميع الأسابيع، يُذكر بين قوسين عدد الأسابيع المقيسة.', { color: TEXT, after: 160, line: 400 }));
 const AXES = { 'أ. الجمهور': GREEN, 'ب. الإنتاج': NAVY, 'ج. التفاعل': PURPLE, 'د. التجاوب': ORANGE,
   'ه. المواقع الإخبارية': RED, 'و. الموقع الإلكتروني': NEW };
 const axe = t => { const k = Object.keys(AXES).find(k => String(t).startsWith(k)); return k ? AXES[k] : (String(t).startsWith('ج.') ? PURPLE : EMPTY); };
@@ -297,28 +299,30 @@ depts.forEach((d, idx) => {
   // 3.12 : variation hebdomadaire d'un indicateur (champ variations de preparer_donnees.py 2.4), au format des abonnés.
   const vr = k => { const x = (d.variations || {})[k]; if (!x) return NA;
     return (MANQUE(x.pct) || MANQUE(x.abs)) ? v(x.abs) : v(x.abs) + ' (' + v(x.pct) + ')'; };
+  // 3.13 : cumul depuis le début de la veille (champ cumuls de preparer_donnees.py 2.5).
+  const vc = k => { const x = (d.cumuls || {})[k]; return x === undefined ? NA : v(x); };
   c.push(...H2('بطاقة ' + d.nom));
   const rows0 = [
     ['أ. الجمهور', 'عدد المتابعين', v(d.abonnes), v(d.abDeltaAbs) + ' (' + v(d.abDeltaPct) + ')', v(d.abCumulPct)],
-    ['ب. الإنتاج', 'عدد منشورات الأسبوع على فيسبوك', v(d.nbPosts), vr('nbPosts'), NA],
-    ['', 'عدد المنشورات الجديدة على الموقع', v(d.sitePosts), vr('sitePosts'), NA],
+    ['ب. الإنتاج', 'عدد منشورات الأسبوع على فيسبوك', v(d.nbPosts), vr('nbPosts'), vc('nbPosts')],
+    ['', 'عدد المنشورات الجديدة على الموقع', v(d.sitePosts), vr('sitePosts'), vc('sitePosts')],
     ['', 'منها منشورات باللغتين', v(d.siteBilingues), NA, NA],
     ['', 'عدد الأيام دون نشر (كل القنوات)', v(d.joursSans), NA, NA],
-    ['ج. التفاعل (الأسبوع الحالي، مؤقت)', 'إجمالي ردود الفعل', v(d.reactions), vr('reactions'), NA],
-    ['', 'إجمالي التعليقات', v(d.comments), vr('comments'), NA],
-    ['', 'إجمالي المشاركات', v(d.shares), vr('shares'), NA],
-    ['', 'إجمالي التفاعلات', v(d.interactions), vr('interactions'), NA],
+    ['ج. التفاعل (الأسبوع الحالي، مؤقت)', 'إجمالي ردود الفعل', v(d.reactions), vr('reactions'), vc('reactions')],
+    ['', 'إجمالي التعليقات', v(d.comments), vr('comments'), vc('comments')],
+    ['', 'إجمالي المشاركات', v(d.shares), vr('shares'), vc('shares')],
+    ['', 'إجمالي التفاعلات', v(d.interactions), vr('interactions'), vc('interactions')],
     ['', 'وسيط نسبة التفاعل', v(d.taux), vr('taux'), NA],
-    ['ج. مكرر: التفاعل (الأسبوع السابق، نهائي)', 'إجمالي التفاعلات', v(d.interactionsPrecConsolide), vr('interactionsPrecConsolide'), NA],
+    ['ج. مكرر: التفاعل (الأسبوع السابق، نهائي)', 'إجمالي التفاعلات', v(d.interactionsPrecConsolide), vr('interactionsPrecConsolide'), vc('interactionsPrecConsolide')],
     ['', 'وسيط نسبة التفاعل', v(d.tauxPrecConsolide), v(d.tauxConsolideDelta || NA), NA],
     ['د. التجاوب', 'أسئلة المواطنين في التعليقات والرد عليها', v(d.reactivite), NA, NA],
-    ['ه. المواقع الإخبارية الموريتانية الخاصة', 'التغطيات على المواقع الإخبارية الموريتانية الخاصة', v(d.couvertures), vr('couvertures'), NA],
+    ['ه. المواقع الإخبارية الموريتانية الخاصة', 'التغطيات على المواقع الإخبارية الموريتانية الخاصة', v(d.couvertures), vr('couvertures'), vc('couvertures')],
     ['و. الموقع الإلكتروني', 'نسبة إتاحة الموقع (كل الساعات / أوقات الذروة)', v(d.dispoGlobale) + ' / ' + v(d.dispoPointe), NA, NA],
   ];
   // 3.11 : dans la fiche, sous la ligne des couvertures, celles des activités menées par le ministre par intérim.
   const rows = rows0.flatMap(r => (d.couvInterim && r[0].startsWith('ه.'))
     ? [r, ['', 'منها تغطيات لأنشطة الوزير بالوكالة عن وزير آخر', v(d.couvInterim), NA, NA]] : [r]);
-  c.push(table([1900, 3138, 1400, 1700, 1500], ['المحور', 'المؤشر', 'القيمة', 'التغيّر الأسبوعي', 'التغير التراكمي منذ 27/11'],
+  c.push(table([1900, 3138, 1400, 1700, 1500], ['المحور', 'المؤشر', 'القيمة', 'التغيّر الأسبوعي', 'التراكمي منذ 27/11'],
     rows, { axe, centerFrom: 2, size: 20, headSize: 20 }));
   if (d.constat) c.push(P([run('في المجمل، ', { bold: true, color: NAVY }), run(d.constat, { color: TEXT })], { before: 100 }));
 });

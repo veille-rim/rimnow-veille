@@ -1,6 +1,14 @@
 #!/usr/bin/env python3
 """
-Calculs FIGÉS du rapport hebdomadaire (version 2.4, 25/12/2026).
+Calculs FIGÉS du rapport hebdomadaire (version 2.5, 25/12/2026).
+
+2.5 : fiches des départements — cumul depuis le début de la veille (semaine du 27/11/2026) des publications Facebook,
+des réactions, commentaires, partages et interactions provisoires (somme des valeurs hebdomadaires), des interactions
+définitives (jusqu'à la semaine S−7), des publications des sites et des couvertures : champ "cumuls" de chaque
+département (texte prêt à afficher), colonne « التراكمي منذ 27/11 » des fiches (generer_rapport.js 3.13). Chaque
+semaine est mesurée avec les règles de valeurs_semaine ; si un indicateur n'a pas été mesuré toutes les semaines, la
+somme des semaines mesurées est suivie de « (الأسابيع المقيسة: k من n) » ; aucune semaine mesurée -> « ناقصة ».
+Aucun chiffre existant ne change.
 
 2.4 : fiches des départements — variation hebdomadaire par département (semaine S comparée à S−7 jours) des
 publications Facebook, des réactions, commentaires, partages et interactions provisoires, du وسيط نسبة التفاعل
@@ -76,7 +84,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-VERSION = "2.4"
+VERSION = "2.5"
 UTC = timezone.utc
 DEBUT_VEILLE = datetime(2026, 11, 27, tzinfo=UTC)          # semaine 0 (cas zéro)
 MOIS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغشت",
@@ -695,6 +703,19 @@ def valeurs_semaine(W, ref, audience, zero, collecte, couv_all, rim_lignes, depo
     return res
 
 
+def cumul(valeurs: list) -> str:
+    """v2.5 : somme des valeurs hebdomadaires mesurées (None = semaine non mesurée)."""
+    mes = [x for x in valeurs if isinstance(x, int)]
+    if not valeurs:
+        return NA
+    if not mes:
+        return NAQSA
+    txt = milliers(sum(mes))
+    if len(mes) < len(valeurs):
+        txt += f" (الأسابيع المقيسة: {len(mes)} من {len(valeurs)})"
+    return txt
+
+
 def variation(a, b, avant_veille: bool) -> dict:
     """Écart d'un entier a (semaine) à b (semaine précédente), au format des abonnés : abs et pct séparés."""
     if isinstance(a, int) and isinstance(b, int):
@@ -1040,6 +1061,24 @@ def main() -> int:
         if r.get("tauxPrecConsolide") not in (NA, AUCUN):
             r["tauxConsolideDelta"] = variation_points(a1.get("tauxFinal"), a2.get("tauxFinal"), av2)
         r["variations"] = var
+    # --- v2.5 : cumuls depuis le début de la veille (fiches)
+    VW = {S: V0, Sm1: V1, Sm2: V2}
+    semaines, w = [], DEBUT_VEILLE
+    while w <= S:
+        semaines.append(w)
+        if w not in VW:
+            VW[w] = valeurs_semaine(w, ref, audience, zero, collecte, couv_all, rim_lignes, depot, None, ids)
+        w += timedelta(days=7)
+    for r in depts:
+        n_ = r["n"]
+        cu = {}
+        for k in ("nbPosts", "reactions", "comments", "shares", "interactions", "sitePosts", "couvertures"):
+            if r.get(k) == NA:
+                continue
+            cu[k] = cumul([VW[w_][n_].get(k) for w_ in semaines])
+        if r.get("interactionsPrecConsolide") != NA:
+            cu["interactionsPrecConsolide"] = cumul([VW[w_][n_].get("final") for w_ in semaines if w_ < S])
+        r["cumuls"] = cu
     for r in depts:
         r.pop("synthese_pour_redaction", None)
     Path(a.sortie).write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
