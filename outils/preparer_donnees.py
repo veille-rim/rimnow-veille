@@ -1,6 +1,14 @@
 #!/usr/bin/env python3
 """
-Calculs FIGÉS du rapport hebdomadaire (version 2.3, 23/12/2026).
+Calculs FIGÉS du rapport hebdomadaire (version 2.4, 25/12/2026).
+
+2.4 : fiches des départements — variation hebdomadaire par département (semaine S comparée à S−7 jours) des
+publications Facebook, des réactions, commentaires, partages et interactions provisoires, du وسيط نسبة التفاعل
+provisoire, des interactions définitives et de leur وسيط (semaine S−7 comparée à S−14), des publications des sites
+et des couvertures : champ "variations" de chaque département ({indicateur: {"abs", "pct"}}, en points pour les
+وسيط) et "tauxConsolideDelta" ; colonne « التغيّر الأسبوعي » des fiches (generer_rapport.js 3.12). La semaine
+précédente est mesurée avec les règles de bilan_semaine (pages complètes, sites couverts) ; une mesure manquante
+d'un côté ou de l'autre donne « ناقصة », une semaine antérieure à la veille « غ.م ». Aucun chiffre existant ne change.
 
 2.3 : annulation — une ligne de collecte_rimnow.jsonl portant "annule": true retire du compte toute couverture de même
 titre, même source et même département (titre hors périmètre), sans modifier les lignes existantes ; la ligne
@@ -68,7 +76,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-VERSION = "2.3"
+VERSION = "2.4"
 UTC = timezone.utc
 DEBUT_VEILLE = datetime(2026, 11, 27, tzinfo=UTC)          # semaine 0 (cas zéro)
 MOIS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغشت",
@@ -637,6 +645,72 @@ def bilan_semaine(W, ref, audience, zero, collecte, couv_all, rim_lignes, depot)
     return b
 
 
+# ------------------------------------------------------------------ v2.4 : variations par département
+_SITES_CACHE: dict = {}
+
+
+def _sites_cache(depot: Path, W: datetime):
+    if W not in _SITES_CACHE:
+        _SITES_CACHE[W] = sites(depot, W, W + timedelta(days=7))
+    return _SITES_CACHE[W]
+
+
+def valeurs_semaine(W, ref, audience, zero, collecte, couv_all, rim_lignes, depot, completes=None, ids=None) -> dict[int, dict]:
+    """Valeurs brutes par département pour la semaine W (entier ou flottant si mesuré, None sinon), avec les
+    règles de bilan_semaine. completes : pages tenues pour complètes (par défaut pages_completes)."""
+    res = {d["n"]: {} for d in ref}
+    if W < DEBUT_VEILLE:
+        return res
+    ab = abonnes_semaine(audience, W)
+    fb = publications_fb(collecte, W, ids)
+    if completes is None:
+        completes = pages_completes(couv_all, W)
+    st = _sites_cache(depot, W)
+    rim = reprises_rimnow(rim_lignes, W, W + timedelta(days=7))[0]
+    for d in ref:
+        n, v = d["n"], res[d["n"]]
+        v["couvertures"] = rim.get(n, 0)
+        if d.get("fb") and n in completes:
+            posts = list(fb.get(n, {}).values())
+            mes = [x for x in (p.get("provisoire") or p.get("derniere") for p in posts) if x]
+            v["nbPosts"] = len(posts)
+            v["reactions"] = sum(entier(x.get("reactions")) or 0 for x in mes)
+            v["comments"] = sum(entier(x.get("comments")) or 0 for x in mes)
+            v["shares"] = sum(entier(x.get("partages")) or 0 for x in mes)
+            v["interactions"] = sum(interactions(x) for x in mes)
+            m = ab.get(n)
+            base = entier(m.get("followers")) if m and m.get("exact") else (zero.get(n) if W < DEBUT_VEILLE + timedelta(days=1) else None)
+            if base and mes:
+                v["taux"] = 100 * statistics.median(interactions(x) / base for x in mes)
+            cons = [p["consolide"] for p in posts if p.get("consolide")]
+            if len(cons) == len(posts):
+                v["final"] = sum(interactions(x) for x in cons)
+                if base and cons:
+                    v["tauxFinal"] = 100 * statistics.median(interactions(x) / base for x in cons)
+        if d.get("site") and st is not None:
+            pubs, mes_w, debut_site, methode, _, _ = st
+            etat = etat_site_semaine(mes_w, n)
+            if etat != "redirection" and debut_site.get(n) is not None and (debut_site[n] <= W or methode.get(n) == "rss") and etat == "ok":
+                v["sitePosts"] = len(pubs.get(n, []))
+    return res
+
+
+def variation(a, b, avant_veille: bool) -> dict:
+    """Écart d'un entier a (semaine) à b (semaine précédente), au format des abonnés : abs et pct séparés."""
+    if isinstance(a, int) and isinstance(b, int):
+        return {"abs": signe_entier(a - b) if a != b else "0", "pct": pct(100 * (a - b) / b, 1) if b else NA}
+    return {"abs": NA if avant_veille else NAQSA, "pct": NA}
+
+
+def variation_points(a, b, avant_veille: bool) -> str:
+    """Écart de deux وسيط, en points de pourcentage (deux décimales)."""
+    if isinstance(a, float) and isinstance(b, float):
+        x = round(float(f"{a:.2f}") - float(f"{b:.2f}"), 2)      # écart des valeurs affichées
+        s = f"{abs(x):.2f}".replace(".", ",")
+        return (("+" if x > 0 else "−") + s if x != 0 else s) + " نقطة"
+    return NA if avant_veille else NAQSA
+
+
 # ------------------------------------------------------------------ assemblage
 def main() -> int:
     ap = argparse.ArgumentParser()
@@ -944,6 +1018,28 @@ def main() -> int:
                       "posts_sites": tot_site, "reprises_rimnow": sum(rimnow.values())},
            "conseil": {"n": 0, "nom": "الاجتماع الأسبوعي لمجلس الوزراء", "couvertures": rimnow.get(0, 0), "par_reunion": par_reunion},
            "synthese": [], "evolution": evo, "structure": structure, "version_calculs": VERSION, "depts": depts, "disponibilite": dispo, "couverture": couverture, "limites": limites}
+    # --- v2.4 : variations hebdomadaires par département (fiches)
+    Sm2 = Sm1 - timedelta(days=7)
+    ok_S = {n_ for n_, l in couv.items() if l.get("statut") == "ok"}             # mêmes pages que les fiches
+    V0 = valeurs_semaine(S, ref, audience, zero, collecte, couv_all, rim_lignes, depot, ok_S, ids)
+    V1 = valeurs_semaine(Sm1, ref, audience, zero, collecte, couv_all, rim_lignes, depot, None, ids)
+    V2 = valeurs_semaine(Sm2, ref, audience, zero, collecte, couv_all, rim_lignes, depot, None, ids)
+    for r in depts:
+        n_ = r["n"]
+        a0, a1, a2 = V0[n_], V1[n_], V2[n_]
+        av1, av2 = Sm1 < DEBUT_VEILLE, Sm2 < DEBUT_VEILLE
+        var = {}
+        for k in ("nbPosts", "reactions", "comments", "shares", "interactions", "sitePosts", "couvertures"):
+            if r.get(k) == NA:                                 # pas de page ou pas de site
+                continue
+            var[k] = variation(a0.get(k), a1.get(k), av1)
+        if r.get("taux") not in (NA, AUCUN):
+            var["taux"] = {"abs": variation_points(a0.get("taux"), a1.get("taux"), av1), "pct": NA}
+        if r.get("interactionsPrecConsolide") != NA:
+            var["interactionsPrecConsolide"] = variation(a1.get("final"), a2.get("final"), av2)
+        if r.get("tauxPrecConsolide") not in (NA, AUCUN):
+            r["tauxConsolideDelta"] = variation_points(a1.get("tauxFinal"), a2.get("tauxFinal"), av2)
+        r["variations"] = var
     for r in depts:
         r.pop("synthese_pour_redaction", None)
     Path(a.sortie).write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
