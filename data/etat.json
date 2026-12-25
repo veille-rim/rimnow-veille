@@ -1,15 +1,15 @@
 {
-  "derniere_collecte": "2026-12-25T20:00:28Z",
+  "derniere_collecte": "2026-12-25T20:13:42Z",
   "fils": {
     "ar": {
       "pages": 2,
-      "nouvelles": 51,
+      "nouvelles": 22,
       "tronquee": false,
       "erreur": null
     },
     "fr": {
       "pages": 2,
-      "nouvelles": 11,
+      "nouvelles": 3,
       "tronquee": false,
       "erreur": null
     }
