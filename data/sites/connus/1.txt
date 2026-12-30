@@ -108,6 +108,7 @@ https://primature.gov.mr/ar/node/2494
 https://primature.gov.mr/ar/node/2495
 https://primature.gov.mr/ar/node/2496
 https://primature.gov.mr/ar/node/2497
+https://primature.gov.mr/ar/node/2498
 https://primature.gov.mr/ar/node/269
 https://primature.gov.mr/ar/node/469
 https://primature.gov.mr/ar/node/799
@@ -181,6 +182,8 @@ https://primature.gov.mr/index.php/ar/node/2492
 https://primature.gov.mr/index.php/ar/node/2493
 https://primature.gov.mr/index.php/ar/node/2494
 https://primature.gov.mr/index.php/ar/node/2495
+https://primature.gov.mr/index.php/ar/node/2496
+https://primature.gov.mr/index.php/ar/node/2497
 https://primature.gov.mr/index.php/ar/node/269
 https://primature.gov.mr/index.php/ar/node/799
 https://primature.gov.mr/index.php/ar/node/929
