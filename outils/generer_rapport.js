@@ -1,9 +1,9 @@
 // Générateur du rapport hebdomadaire arabe : lit donnees_semaine.json, émet le .docx (seul livrable).
 // Usage : node generer_rapport.js <donnees.json> <sortie.docx>
-// VERSION FIGÉE 3.16 (25/12/2026 ; 3.16 : libellés « عند إغلاق الأسبوع » remplacés par l'heure réelle des relevés (« يوم الجمعة نحو الساعة 04:00 ») et phrase d'avertissement quand l'heure des relevés change d'une semaine à l'autre (champ avertissement_horaire, preparer_donnees.py 2.8) ; 3.15 : cohérence des sites, fréquence des relevés « مرة كل ساعة على الأقل », ligne « منها منشورات باللغتين » retirée des fiches (indicateur suspendu depuis preparer_donnees.py 1.8) et méthodologie mise à jour (preparer_donnees.py 2.7) ; 3.14 : disponibilité des sites, explication des « أعطال » comptés et des relevés écartés comme incidents de mesure (preparer_donnees.py 2.6) ; 3.13 : colonne « التراكمي منذ 27/11 » des fiches : variation des abonnés depuis le 27/11, et cumul depuis le début de la veille des publications, des interactions, des publications des sites et des couvertures (champ cumuls, preparer_donnees.py 2.5), avec une phrase d'explication en tête des fiches ; 3.12 : colonne « التغيّر الأسبوعي » des fiches renseignée pour les publications, les interactions, les وسيط نسبة التفاعل (en points), les publications des sites et les couvertures (champ variations, preparer_donnees.py 2.4) ; 3.11 : sous-ligne « منها أنشطة الوزير بالوكالة عن وزير آخر » (champ couvInterim, preparer_donnees.py 2.2) sous la ligne de tout département dont des activités ont été menées par un ministre assurant l'intérim, dans le tableau comparatif et dans la fiche ; 3.10 : sous la ligne du département 6, sous-ligne « منها أنشطة للسلطات الجهوية » (champ couvRegionales, preparer_donnees.py 2.1), avec ses seules couvertures ; 3.9 : une ligne 0 par réunion du Conseil des ministres dans le tableau comparatif, libellée « الاجتماع الأسبوعي لمجلس الوزراء ليوم AAAA/MM/JJ », avec ses seules couvertures ; la phrase de détail sous le tableau est supprimée ; 3.8 : sous le tableau comparatif, détail des couvertures de la ligne 0 par réunion du Conseil quand la semaine en compte plusieurs ; 3.7 : ligne 0 « الاجتماع الأسبوعي لمجلس الوزراء » en tête du tableau comparatif, couverture seule ; 3.6 : formulations variées du résumé, « بلغ » une seule fois ; 3.5 : plus aucun marqueur d'enchâssement, sens de lecture laissé à l'algorithme standard ; 3.4 : sens de lecture des chiffres en gras dans les phrases (Word) ; 3.3 : référence « 0001/المرصد », chiffres latins imposés ; 3.1 : interlignes de la page de garde, tableaux insécables ; 3.2 : résumé exécutif en paragraphes, comme au n°0) : mise en page du rapport n°0 (en-tête officiel du Conseiller, couleurs, bandeaux),
+// VERSION FIGÉE 3.17 (01/01/2027 ; 3.17 : structure du rapport n°5 validé par l'utilisateur : page de garde à deux lignes de titre, tableau d'en-tête (« وجهة التقرير », date d'envoi), résumé en présentation + « أبرز النتائج » en points clés, tableau comparatif à deux colonnes de couvertures (activités propres / activités communes) et « لا ينطبق », tableau des activités communes (daté par la première couverture, la date de l'activité n'étant pas connue), fiches sans lettres d'axes ni ligne « التجاوب », écarts hebdomadaires et écarts à la semaine de base (« التغير التراكمي منذ 04/12 »), phrase chiffrée de fiche écrite par le programme puis texte rédigé, disponibilité au seuil de 98 %, méthodologie du rapport n°5 avec l'heure réelle des relevés ; exige preparer_donnees.py 2.9 ; 3.16 : libellés « عند إغلاق الأسبوع » remplacés par l'heure réelle des relevés (« يوم الجمعة نحو الساعة 04:00 ») et phrase d'avertissement quand l'heure des relevés change d'une semaine à l'autre (champ avertissement_horaire, preparer_donnees.py 2.8) ; 3.15 : cohérence des sites, fréquence des relevés « مرة كل ساعة على الأقل », ligne « منها منشورات باللغتين » retirée des fiches (indicateur suspendu depuis preparer_donnees.py 1.8) et méthodologie mise à jour (preparer_donnees.py 2.7) ; 3.14 : disponibilité des sites, explication des « أعطال » comptés et des relevés écartés comme incidents de mesure (preparer_donnees.py 2.6) ; 3.13 : colonne « التراكمي منذ 27/11 » des fiches : variation des abonnés depuis le 27/11, et cumul depuis le début de la veille des publications, des interactions, des publications des sites et des couvertures (champ cumuls, preparer_donnees.py 2.5), avec une phrase d'explication en tête des fiches ; 3.12 : colonne « التغيّر الأسبوعي » des fiches renseignée pour les publications, les interactions, les وسيط نسبة التفاعل (en points), les publications des sites et les couvertures (champ variations, preparer_donnees.py 2.4) ; 3.11 : sous-ligne « منها أنشطة الوزير بالوكالة عن وزير آخر » (champ couvInterim, preparer_donnees.py 2.2) sous la ligne de tout département dont des activités ont été menées par un ministre assurant l'intérim, dans le tableau comparatif et dans la fiche ; 3.10 : sous la ligne du département 6, sous-ligne « منها أنشطة للسلطات الجهوية » (champ couvRegionales, preparer_donnees.py 2.1), avec ses seules couvertures ; 3.9 : une ligne 0 par réunion du Conseil des ministres dans le tableau comparatif, libellée « الاجتماع الأسبوعي لمجلس الوزراء ليوم AAAA/MM/JJ », avec ses seules couvertures ; la phrase de détail sous le tableau est supprimée ; 3.8 : sous le tableau comparatif, détail des couvertures de la ligne 0 par réunion du Conseil quand la semaine en compte plusieurs ; 3.7 : ligne 0 « الاجتماع الأسبوعي لمجلس الوزراء » en tête du tableau comparatif, couverture seule ; 3.6 : formulations variées du résumé, « بلغ » une seule fois ; 3.5 : plus aucun marqueur d'enchâssement, sens de lecture laissé à l'algorithme standard ; 3.4 : sens de lecture des chiffres en gras dans les phrases (Word) ; 3.3 : référence « 0001/المرصد », chiffres latins imposés ; 3.1 : interlignes de la page de garde, tableaux insécables ; 3.2 : résumé exécutif en paragraphes, comme au n°0) : mise en page du rapport n°0 (en-tête officiel du Conseiller, couleurs, bandeaux),
 // numérotation propre 0001, rubriques nouvelles en sarcelle. Ne pas modifier pendant la production d'un rapport.
 // Toute évolution = nouvelle version datée, décidée hors production.
-const GENERATEUR_VERSION = '3.16';
+const GENERATEUR_VERSION = '3.17';
 const fs = require('fs');
 const path = require('path');
 const {
@@ -67,7 +67,7 @@ function cell(t, w, o = {}) {
     margins: { top: o.pad ?? 50, bottom: o.pad ?? 50, left: 100, right: 100 },
     children: [new Paragraph({ bidirectional: true, alignment: o.center ? AlignmentType.CENTER : AlignmentType.START,
       spacing: { before: 0, after: 0, line: o.line || 280, lineRule: LineRuleType.AUTO }, keepNext: !!o.keep,
-      children: [run(t, { size: o.size || TBL, bold: !!o.bold, color: o.color || TEXT })] })] });
+      children: [run(t === '' || t == null ? '\u00A0' : t, { size: o.size || TBL, bold: !!o.bold, color: o.color || TEXT })] })] });
 }
 // o.head : couleur d'en-tête ; o.firstFill(i, valeur) : fond de la 1re colonne ; o.labelCol : 1re colonne grisée en gras
 function table(widths, head, rows, o = {}) {
@@ -77,7 +77,7 @@ function table(widths, head, rows, o = {}) {
     if (ih) { fill = hc; color = 'FFFFFF'; }
     else if (i === 0 && o.axe) { const a = o.axe(t); fill = a; color = a === EMPTY ? TEXT : 'FFFFFF'; bold = true; }
     else if (i === 0 && o.labelCol) { fill = LABEL; bold = true; }
-    return cell(t, widths[i], { keep: !!o.keep, fill, color, bold, size: ih ? (o.headSize || o.size) : o.size,
+    return cell(t, widths[i], { keep: !!o.keep, fill, color, bold, size: ih ? (o.headSize || o.size) : o.size, pad: o.pad, line: o.line,
       center: ih || (o.centerFrom !== undefined && i >= o.centerFrom) });
   }) });
   return new Table({ width: { size: widths.reduce((a, b) => a + b, 0), type: WidthType.DXA }, columnWidths: widths,
@@ -129,249 +129,304 @@ const surLigne = (t, x1, x2, y, arabe = false) => new Table({ width: { size: Mat
     children: [new Paragraph({ bidirectional: arabe, alignment: AlignmentType.CENTER, spacing: { before: 0, after: 0, line: 240, lineRule: LineRuleType.AUTO },
       children: [arabe ? run(t, { size: 22, color: '000000' }) : new TextRun({ text: t, font: 'Times New Roman', size: 22, color: '000000' })] })] })] })] });
 
+// ================================================================ 3.17 : structure du rapport n°5 validé (01/01/2027)
+const NSP = 'لا ينطبق';
+const MANQUE = x => x === 'ناقصة' || x === 'غ.م' || x === undefined || x === null || x === '';
+const ent = x => { if (typeof x === 'number') return x; const s = String(x ?? '').replace(/[.\s]/g, '').replace(/[−]/g, '-');
+  return /^[+-]?\d+$/.test(s) ? parseInt(s, 10) : null; };
+const mil = n => String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+// Accord du nom avec le nombre (deux derniers chiffres) : f = [1, 2 (cas direct), 2 (cas indirect), 3-10, 11-99, 100…]
+// Les formes 1 et 2 s'écrivent sans chiffre (« منشور واحد »، « منشوران / منشورين »).
+function acc(n, f, indirect = false) {
+  const r = Math.abs(n) % 100;
+  if (n === 1 || (r === 1 && n < 100)) return f[0];
+  if (n === 2) return indirect ? f[2] : f[1];
+  if (r === 1) return mil(n) + ' ' + f[5];
+  if (r === 2) return mil(n) + ' ' + f[5];
+  if (r >= 3 && r <= 10) return mil(n) + ' ' + f[3];
+  if (r >= 11) return mil(n) + ' ' + f[4];
+  return mil(n) + ' ' + f[5];
+}
+const F_POST = ['منشور واحد', 'منشوران', 'منشورين', 'منشورات', 'منشورا', 'منشور'];
+const F_POST_A = ['منشورا واحدا', 'منشوران', 'منشورين', 'منشورات', 'منشورا', 'منشور'];        // complément d'objet
+const F_INT = ['تفاعلا واحدا', 'تفاعلان', 'تفاعلين', 'تفاعلات', 'تفاعلا', 'تفاعل'];
+const F_COUV = ['تغطية واحدة', 'تغطيتان', 'تغطيتين', 'تغطيات', 'تغطية', 'تغطية'];
+const F_PAGE = ['صفحة واحدة', 'صفحتان', 'صفحتين', 'صفحات', 'صفحة', 'صفحة'];
+const F_SITE = ['موقع واحد', 'موقعان', 'موقعين', 'مواقع', 'موقعا', 'موقع'];
+const F_SECT = ['قطاع واحد', 'قطاعان', 'قطاعين', 'قطاعات', 'قطاعا', 'قطاع'];
+const F_SUIV = ['متابع واحد', 'متابعان', 'متابعين', 'متابعين', 'متابعا', 'متابع'];
+const F_ACT = ['نشاط مشترك واحد', 'نشاطان مشتركان', 'نشاطين مشتركين', 'أنشطة مشتركة', 'نشاطا مشتركا', 'نشاط مشترك'];
+// Nombre affiché tel que reçu (chaîne des calculs), nom accordé d'après sa valeur.
+const accTxt = (txt, f, indirect = false) => { const n = ent(txt); if (n === null) return String(txt);
+  const r = Math.abs(n) % 100; if (n === 1 || n === 2) return acc(n, f, indirect);
+  return String(txt) + ' ' + (r === 1 || r === 2 ? f[5] : (r >= 3 && r <= 10) ? f[3] : r >= 11 ? f[4] : f[5]); };
+const nomDept = n => { const d = depts.find(x => x.n === n); return d ? d.nom : String(n); };
+const etListe = l => l.length < 2 ? (l[0] || '') : l.slice(0, -1).join('، ') + ' و' + l[l.length - 1];
+
+// ---------------------------------------------------------------- Page de garde
 const garde = [];
 garde.push(new Paragraph({ spacing: { before: 0, after: 0, line: 240, lineRule: LineRuleType.AUTO }, children: [img('haut', 0, 622), img('bas', 3347, 146)] }));
 garde.push(surLigne(v(D.emission), 1600, 2068, 467));
 garde.push(surLigne(v(D.reference) + '/المرصد', 1443, 2134, 542, true));   // « رقم التقرير/المرصد »
-garde.push(P('', { before: 1900, after: 0 }));
-garde.push(P('التقرير الأسبوعي', { size: 60, bold: true, color: NAVY_T, align: AlignmentType.CENTER, after: 0, line: 276 }));
-garde.push(P('لرصد الحضور الرقمي المؤسسي', { size: 60, bold: true, color: NAVY_T, align: AlignmentType.CENTER, after: 120, line: 276 }));
-garde.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 60, after: 260 }, children: [
-  new TextRun({ text: '──────────', font: 'Arial', size: 24, color: GOLD_T }),
-  new TextRun({ text: ' ◆ ', font: 'Arial', size: 28, color: GOLD_T }),
-  new TextRun({ text: '──────────', font: 'Arial', size: 24, color: GOLD_T })] }));
+garde.push(P('', { before: 1700, after: 0 }));
+garde.push(P('التقرير الأسبوعي لرصد الحضور الرقمي المؤسسي', { size: 52, bold: true, color: NAVY_T, align: AlignmentType.CENTER, after: 240, line: 300 }));
+garde.push(P('للقطاعات الممثلة في خلية الاستشاريات الاتصالية', { size: 44, bold: true, color: NAVY_T, align: AlignmentType.CENTER, after: 0, line: 300 }));
+garde.push(P('', { before: 300, after: 300, border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: GOLD_T, space: 1 } },
+  indent: { left: 3600, right: 3600 } }));
 garde.push(new Table({ width: { size: 4800, type: WidthType.DXA }, columnWidths: [4800], alignment: AlignmentType.CENTER,
   visuallyRightToLeft: true, layout: TableLayoutType.FIXED, rows: [new TableRow({ children: [new TableCell({
     width: { size: 4800, type: WidthType.DXA }, borders: noBorders, shading: { fill: BADGE, type: ShadingType.CLEAR, color: 'auto' },
-    margins: { top: 110, bottom: 110, left: 120, right: 120 }, children: [new Paragraph({ bidirectional: true,
+    margins: { top: 90, bottom: 90, left: 120, right: 120 }, children: [new Paragraph({ bidirectional: true,
       alignment: AlignmentType.CENTER, spacing: { before: 0, after: 0, line: 276, lineRule: LineRuleType.AUTO },
-      children: [run('العدد ' + v(D.numero), { size: 36, bold: true, color: 'FFFFFF' })] })] })] })] }));
-garde.push(P([run('الفترة من ', { size: 30, color: GREYT }), run(v(D.du) + ' إلى ' + v(D.au), { size: 30, bold: true, color: NAVY_T })],
-  { align: AlignmentType.CENTER, before: 300, after: 0, line: 276 }));
+      children: [run('العدد ' + v(D.numero), { size: 32, bold: true, color: 'FFFFFF' })] })] })] })] }));
+garde.push(P('الفترة من ' + v(D.du) + ' إلى ' + v(D.au), { size: 28, bold: true, color: NAVY_T, align: AlignmentType.CENTER, before: 200, after: 0, line: 276 }));
 garde.push(P('', { before: 1500, after: 0,
   border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: 'C9CED6', space: 1 } }, indent: { left: 1500, right: 1500 } }));
-garde.push(P('إعداد:', { size: 24, color: GREYT, align: AlignmentType.CENTER, before: 200, after: 40 }));
-garde.push(P('محمد المشري الرباني', { size: 32, bold: true, color: NAVY_T, align: AlignmentType.CENTER, after: 20 }));
-garde.push(P('المستشار الفني المكلف بالاتصال', { size: 26, color: GREYT, align: AlignmentType.CENTER, after: 0 }));
+garde.push(P('إعداد:', { size: 22, color: GREYT, align: AlignmentType.CENTER, before: 200, after: 40 }));
+garde.push(P('محمد المشري الرباني', { size: 30, bold: true, color: NAVY_T, align: AlignmentType.CENTER, after: 20 }));
+garde.push(P('المستشار الفني المكلف بالاتصال', { size: 24, color: GREYT, align: AlignmentType.CENTER, after: 0 }));
 
 // ---------------------------------------------------------------- Corps
 const c = [];
 const suiv = D.suivant || {};
 c.push(table([2900, W - 2900], null, [
-  ['الفترة المرجعية', 'من ' + v(D.du) + ' إلى ' + v(D.au)],
-  ['تاريخ الإرسال', 'يوم الجمعة، عبر البريد الإلكتروني وواتساب، ويوم الاثنين عبر السلم الإداري'],
-  ['الجهة المرسل إليها', 'وزير التحول الرقمي وعصرنة الإدارة'],
-  ['الخطوة الموالية', 'التقرير ' + v(suiv.numero) + ' (يغطي الأسبوع: ' + v(suiv.du) + ' إلى ' + v(suiv.au) + ')'],
-], { labelCol: true, size: 22, keep: true }));
-c.push(gap(200));
+  ['الفترة المرجعية للرصد', 'من ' + v(D.du) + ' إلى ' + v(D.au)],
+  ['تاريخ الإرسال', 'يوم الجمعة ' + v(D.emission_ar)],
+  ['وجهة التقرير', 'معالي وزير التحول الرقمي وعصرنة الإدارة وفريق الاتصال بالوزارة، مع نسخة إلى منسق خلية الاستشاريات الاتصالية'],
+  ['الخطوة الموالية', 'التقرير ' + v(suiv.numero) + ' (يغطي الأسبوع: ' + v(suiv.du_court || suiv.du) + ' إلى ' + v(suiv.au) + ')'],
+], { labelCol: true, size: 20, keep: true }));
+c.push(gap(160));
 
-// ---------------------------------------------------------------- Résumé exécutif (narratif)
+// ---------------------------------------------------------------- Résumé exécutif : présentation puis points clés
 c.push(...H1('أولا: الملخص التنفيذي'));
-const MANQUE = x => x === 'ناقصة' || x === 'غ.م' || x === undefined || x === null || x === '';
-// Résumé exécutif au format du rapport n°0 : paragraphes continus, justifiés, non numérotés, chiffres clés en gras.
-// Une phrase = liste de morceaux : texte ordinaire, ou { b: valeur } en gras.
-const B = x => ({ b: x });
-const prec = NUM === 1 ? 'في حالة الانطلاق (العدد صفر)' : 'في الأسبوع السابق';
-const ecart = (e, k = 0) => [B(e.dabs), ...(MANQUE(e.dpct) ? [] : [k % 2 ? '، أي ' : '، بنسبة ', B(e.dpct)])];
-// Formules de comparaison en rotation, pour ne pas répéter « مقابل … أي بتغيّر قدره » à chaque phrase.
-let nComp = 0;
-const compare = (e, ref) => { const k = nComp++ % 4; return [
-  ['، مقابل ', B(e.S1), ' ' + ref + '، أي بتغيّر قدره ', ...ecart(e, k), '.'],
-  ['، بعد أن كان ', B(e.S1), ' ' + ref + '، بفارق ', ...ecart(e, k), '.'],
-  ['، وكان ', B(e.S1), ' ' + ref + '؛ والفارق ', ...ecart(e, k), '.'],
-  ['، قياسا إلى ', B(e.S1), ' ' + ref + '، بتغيّر قدره ', ...ecart(e, k), '.']][k]; };
-// Formulations variées et figées (une par indicateur) : le verbe « بلغ » n'est employé qu'une fois. Le nombre suit
-// toujours son nom (« ما عدده … ») pour éviter tout accord du nom avec le nombre. Aucun mot d'appréciation.
-const SUJET = {     // indicateur -> [début de phrase, nom court pour la phrase « pas de comparaison »]
-  abonnes: ['بلغ مجموع متابعي الصفحات القطاعية على فيسبوك، مقيسا يوم الجمعة نحو الساعة 04:00، ', 'المتابعين'],
-  posts:   ['وأحصى الرصد من منشورات هذه الصفحات خلال الأسبوع ما عدده ', 'المنشورات'],
-  prov:    ['ووصل إجمالي تفاعلاتها المؤقتة، مقيسة يوم الجمعة نحو الساعة 04:00، إلى ', 'التفاعلات المؤقتة'],
-  sites:   ['ونشرت المواقع الإلكترونية للقطاعات خلال الأسبوع ما عدده ', 'منشورات المواقع'],
-  couv:    ['وسُجّل على المواقع الإخبارية الموريتانية الخاصة ما عدده ', 'التغطيات'],
-};
-const SUITE = { sites: ' من المنشورات الجديدة', couv: ' من التغطيات المتعلقة بالقطاعات' };
-const INCOMPLET = {
-  abonnes: 'لم يكتمل هذا الأسبوع قياس متابعي الصفحات القطاعية على فيسبوك.',
-  posts: 'لم يكتمل هذا الأسبوع قياس منشورات الصفحات القطاعية على فيسبوك.',
-  prov: 'ولم يكتمل قياس التفاعلات المؤقتة.',
-  sites: 'لم يكتمل هذا الأسبوع قياس المنشورات الجديدة على المواقع الإلكترونية للقطاعات.',
-  couv: 'ولم يكتمل قياس التغطيات على المواقع الإخبارية الموريتانية الخاصة.',
-};
-const lam = w => w.startsWith('ال') ? 'لل' + w.slice(2) : 'ل' + w;   // لـ + المنشورات -> للمنشورات
-const etListe = l => l.length < 2 ? (l[0] || '') : l.slice(0, -1).join('، ') + ' و' + l[l.length - 1];
-function groupeEvo(cles) {
-  const ph = [], sansComp = [], fin = [];
-  cles.filter(k => EVO[k]).forEach(k => {
-    const e = EVO[k];
-    if (k === 'final') {
-      fin.push(MANQUE(e.S) ? ['أما القياس النهائي للتفاعلات، فلا يتوفر بعدُ، إذ يُجرى بعد ستة أيام على الأقل من النشر.']
-        : MANQUE(e.S1) ? ['وسجّل القياس النهائي لتفاعلات الأسبوع السابق ', B(e.S), '، دون قياس للأسبوع الذي قبله يُقارن به.']
-        : ['وسجّل القياس النهائي لتفاعلات الأسبوع السابق ', B(e.S), ...compare(e, 'للأسبوع الذي قبله')]);
-      return;
-    }
-    if (MANQUE(e.S)) { ph.push([INCOMPLET[k]]); return; }
-    const deb = [SUJET[k][0], B(e.S), SUITE[k] || ''];
-    if (MANQUE(e.S1)) { ph.push([...deb, '.']); sansComp.push(SUJET[k][1]); }
-    else ph.push([...deb, ...compare(e, prec)]);
-  });
-  if (sansComp.length) ph.push(['ولا يتوفر ' + prec + ' قياس يُقارن به ' + lam(etListe(sansComp)) + '.']);
-  return [...ph, ...fin];
-}
-function paragraphe(phrases) {                      // la première phrase perd son « و » initial
-  const runs = [];
-  phrases.forEach((ph, i) => {
-    if (i === 0 && typeof ph[0] === 'string') ph = [ph[0].replace(/^و/, ''), ...ph.slice(1)];
-    if (i > 0) runs.push(run(' ', { color: TEXT }));
-    ph.forEach(m => runs.push(typeof m === 'string' ? run(m, { color: TEXT }) : run(String(m.b), { color: NAVY, bold: true })));
-  });
-  return P(runs, { after: 160, line: 400 });
-}
+c.push(P('يرصد هذا العمل الأسبوعي الحضورَ الرقمي المؤسسي للقطاعات الممثلة في خلية الاستشاريات الاتصالية التي يرأسها المستشار المكلف بالاتصال بديوان صاحب المعالي الوزير الأول، ويعرض نتائج القطاعات وفق ترتيبها البروتوكولي، دون تصنيفها حسب الأداء.', { color: TEXT, size: 24, after: 100, line: 340 }));
+c.push(P('يغطي التقرير الحالي الفترة الممتدة من ' + v(D.du) + ' إلى ' + v(D.au) + '، عبر ثلاث قنوات هي: الصفحات الرسمية للقطاعات على فيسبوك، ومواقعها الإلكترونية، والتغطيات المتعلقة بأنشطتها على المواقع الإخبارية الموريتانية الخاصة.', { color: TEXT, size: 24, after: 140, line: 340 }));
+c.push(P('أبرز النتائج', { bold: true, color: NAVY, size: 30, after: 100, keepNext: true }));
 const EVO = Object.fromEntries((D.evolution || []).map(e => [e.cle, e]));
-const g1 = groupeEvo(['abonnes', 'posts', 'prov', 'final']);
-const g2 = groupeEvo(['sites', 'couv']);
-// Indicateurs structurels : une seule phrase énumérative, sans verbe répété.
-const st = (D.structure || []).filter(e => !MANQUE(e.valeur));
-const g3 = st.length ? [['على المستوى الهيكلي، جاءت المؤشرات على النحو الآتي: ',
-  ...st.flatMap((e, i) => [(i ? '؛ ' : '') + e.libelle.replace(/^عدد /, '') + ': ', B(e.valeur)]), '.']] : [];
-// 3.16 : avertissement (heure des relevés changée) placé juste après le paragraphe des abonnés et des interactions
-[g1, g2, g3].forEach((g, i) => { if (g.length) c.push(paragraphe(g));
-  if (i === 0 && D.avertissement_horaire) c.push(P(D.avertissement_horaire, { color: TEXT, after: 160, line: 400 })); });
-(D.synthese || []).forEach(t => c.push(P(t, { color: TEXT, after: 160, line: 400 })));
+const T = D.totaux || {}, SC = D.structure_chiffres || {};
+const pointCle = (label, t) => new Paragraph({ bidirectional: true, alignment: AlignmentType.BOTH,
+  spacing: { after: 90, line: 330, lineRule: LineRuleType.AUTO }, indent: { start: 360, hanging: 360 },
+  children: [new TextRun({ text: '•\t', font: FONT, size: 24, color: GOLD, rightToLeft: true }),
+    run(label + ': ', { bold: true, color: NAVY, size: 24 }), run(t, { color: TEXT, size: 24 })] });
+const PC = [];
+// Le public
+{ const e = EVO.abonnes || {};
+  if (MANQUE(e.S)) PC.push(['الجمهور', 'لم يكتمل هذا الأسبوع قياس عدد متابعي الصفحات الرسمية للقطاعات على فيسبوك.']);
+  else PC.push(['الجمهور', 'يتابع الصفحات الرسمية للقطاعات على فيسبوك ' + accTxt(e.S, F_SUIV) + ' يوم الجمعة نحو الساعة 04:00'
+    + (MANQUE(e.S1) ? '.' : '، مقابل ' + accTxt(e.S1, F_SUIV) + ' قبل أسبوع؛ أي بتغير قدره ' + accTxt(e.dabs, F_SUIV) + (MANQUE(e.dpct) ? '.' : '، وبنسبة ' + e.dpct + '.'))]); }
+// La production
+{ const e = EVO.posts || {};
+  if (MANQUE(e.S)) PC.push(['الإنتاج', 'لم يكتمل هذا الأسبوع رصد منشورات الصفحات الرسمية للقطاعات على فيسبوك.']);
+  else {
+    const n = ent(e.S);
+    let t = n === 0 ? 'لم تنشر الصفحات الرسمية للقطاعات أي منشور على فيسبوك خلال الأسبوع.'
+      : 'نشرت الصفحات الرسمية للقطاعات ' + acc(n, F_POST_A) + ' على فيسبوك خلال الأسبوع' + (MANQUE(T.moyenne_posts) ? '.' : '، أي بمتوسط ' + T.moyenne_posts + ' منشور للصفحة.');
+    const z = T.pages_sans_post || 0, u = T.pages_un_post || 0;
+    if (n > 0 && z) t += ' وخلت ' + acc(z, F_PAGE) + ' من أي منشور';
+    if (n > 0 && u) t += (z ? '، في حين اقتصرت ' : ' واقتصرت ') + acc(u, F_PAGE) + ' على منشور واحد' + (u === 1 ? '' : (u === 2 ? ' لكل منهما' : ' لكل منها'));
+    if (n > 0 && (z || u)) t += '.';
+    PC.push(['الإنتاج', t]);
+  } }
+// L'interaction
+{ const e = EVO.prov || {}, f = EVO.final || {};
+  let t = MANQUE(e.S) ? 'لم يكتمل هذا الأسبوع قياس التفاعلات المؤقتة.'
+    : 'وصل الإجمالي المؤقت لتفاعلات منشورات الأسبوع إلى ' + e.S + '، ويُرصد الإجمالي النهائي بعد ستة أيام من النشر.';
+  if (!MANQUE(f.S)) {
+    const k = f.sans_mesure || 0;
+    t += ' وسجلت منشورات الأسبوع السابق (من ' + v(D.prec_du) + ' إلى ' + v(D.prec_au) + ') إجماليا نهائيا للتفاعلات قدره ' + f.S
+      + (k ? '، دون احتساب ' + (k === 1 ? 'منشور واحد تعذر قياسه بعد ستة أيام من نشره' : k === 2 ? 'منشورين تعذر قياسهما بعد ستة أيام من نشرهما'
+        : acc(k, F_POST) + ' تعذر قياسها بعد ستة أيام من نشرها') : '') + '.';
+  } else t += ' ولم يكتمل القياس النهائي لتفاعلات منشورات الأسبوع السابق.';
+  PC.push(['التفاعل', t]); }
+// Le contenu (rédigé : champ "contenu")
+if (D.contenu && String(D.contenu).trim()) PC.push(['المحتوى', String(D.contenu).trim()]);
+// Vérification et dénomination
+if (SC.pages && SC.non_verifiees != null && SC.nom_different != null) {
+  const nv = SC.non_verifiees, nd = SC.nom_different;
+  PC.push(['التوثيق والتسمية', 'من بين ' + acc(SC.pages, F_PAGE) + ' قطاعية على فيسبوك، '
+    + (nv === 0 ? 'تحمل كلها الشارة الزرقاء للتوثيق' : 'لا تحمل ' + acc(nv, F_PAGE) + ' منها الشارة الزرقاء للتوثيق')
+    + (nd === 0 ? '، ولا تحمل أي منها اسما مغايرا للتسمية الرسمية للقطاعات.'
+      : '، فيما تحمل ' + (nd === 1 ? 'واحدة' : nd === 2 ? 'اثنتان' : mil(nd)) + ' منها اسما مغايرا للتسمية الرسمية للقطاعات.')]); }
+// Sites
+{ const sp = T.posts_sites, b = T.posts_sites_bilingues;
+  let t = (sp === 0 ? 'لم تنشر مواقع القطاعات أي منشور جديد خلال الأسبوع.' : 'نشرت مواقع القطاعات ' + acc(sp, F_POST_A) + ' خلال الأسبوع'
+    + (typeof b !== 'number' || b === 0 ? '.' : '، منها ' + (b === 1 ? 'منشور واحد' : b === 2 ? 'منشوران' : acc(b, F_POST)) + ' باللغتين.'));
+  if (SC.sans_site != null) t += SC.sans_site === 0 ? ' ولكل القطاعات مواقع إلكترونية مؤسسية' : ' ولا يملك ' + acc(SC.sans_site, F_SECT) + ' موقعا إلكترونيا مؤسسيا';
+  if (SC.hors_gov) t += '، ويقع ' + acc(SC.hors_gov, F_SITE) + ' خارج النطاق الحكومي gov.mr';
+  if (SC.acces != null) t += SC.acces === 0 ? '، ولم تُرصد مشاكل تتعلق بالوصول إلى أي موقع.' : '، فيما تم رصد مشاكل تتعلق بالوصول إلى ' + acc(SC.acces, F_SITE, true) + '.';
+  else t += '.';
+  PC.push(['المواقع الإلكترونية', t]); }
+// Couvertures
+{ const tot = T.couv_total, com = T.couv_communes || 0;
+  if (tot != null) PC.push(['التغطية', 'رصدت المواقع الإخبارية الموريتانية الخاصة ' + acc(tot, F_COUV) + ' ذات صلة بنشاط القطاعات على مدى الأسبوع'
+    + (com ? '، منها ' + acc(com, F_COUV) + ' لأنشطة مشتركة بين القطاعات.' : '.')]); }
+// Activités communes
+{ const k = (D.activites || []).length;
+  PC.push(['الأنشطة المشتركة', k === 0 ? 'لم يُرصد هذا الأسبوع أي نشاط مشترك بين القطاعات.'
+    : 'تم رصد ' + (k === 1 ? 'نشاط مشترك واحد' : k === 2 ? 'نشاطين مشتركين' : acc(k, F_ACT)) + ' بين القطاعات هذا الأسبوع، وتعرض تغطياتها مرة واحدة في جدول الأنشطة المشتركة.']); }
+PC.forEach(([l, t]) => c.push(pointCle(l, t)));
+if (D.avertissement_horaire) c.push(P(D.avertissement_horaire, { color: TEXT, after: 160, line: 380 }));
+(D.synthese || []).forEach(t => c.push(P(t, { color: TEXT, after: 160, line: 380 })));
 
 // ---------------------------------------------------------------- Tableau comparatif
 c.push(pageBreak());
 c.push(...H1('ثانيا: الجدول المقارن للقطاعات'));
-const crows = depts.flatMap(d => {
-  const l = [[String(d.n), d.nom, v(d.abonnes), v(d.abDeltaPct), v(d.nbPosts), v(d.sitePosts),
-    v(d.interactions), v(d.taux), v(d.tauxPrecConsolide), v(d.couvertures)]];
-  // 3.10 : sous-ligne du département 6 (activités des autorités régionales), comprise dans ses couvertures.
-  if (d.n === 6 && d.couvRegionales != null)
-    l.push(['', 'منها أنشطة للسلطات الجهوية', '-', '-', '-', '-', '-', '-', '-', v(d.couvRegionales)]);
-  // 3.11 : sous-ligne de l'intérim, comprise dans les couvertures du département.
-  if (d.couvInterim)
-    l.push(['', 'منها أنشطة الوزير بالوكالة عن وزير آخر', '-', '-', '-', '-', '-', '-', '-', v(d.couvInterim)]);
-  return l;
-});
-// 3.7 : ligne 0, avant le département 1 ; seule la couverture est renseignée.
-// 3.9 : une ligne 0 par réunion (champ par_reunion), dans l'ordre chronologique ; sans détail, une seule ligne (total).
+const NS7 = [NSP, NSP, NSP, NSP, NSP, NSP, NSP];
+const crows = [];
 if (D.conseil) {
   const pr = Array.isArray(D.conseil.par_reunion) ? D.conseil.par_reunion.slice() : [];
-  if (pr.length) {
-    pr.sort((a, b) => (a.date ? 0 : 1) - (b.date ? 0 : 1) || String(a.date || '').localeCompare(String(b.date || '')));
-    pr.slice().reverse().forEach(x => crows.unshift(['0',
-      D.conseil.nom + (x.date ? ' ليوم ' + String(x.date).replace(/-/g, '/') : ' (اجتماع غير محدد)'),
-      '-', '-', '-', '-', '-', '-', '-', v(x.couvertures_txt != null ? x.couvertures_txt : x.couvertures)]));
-  } else {
-    crows.unshift(['0', D.conseil.nom, '-', '-', '-', '-', '-', '-', '-', v(D.conseil.couvertures)]);
-  }
+  pr.sort((a, b) => (a.date ? 0 : 1) - (b.date ? 0 : 1) || String(a.date || '').localeCompare(String(b.date || '')));
+  if (pr.length) pr.forEach(x => crows.push(['0', D.conseil.nom + (x.date ? ' (' + x.date_ar + ')' : ' (اجتماع غير محدد)'),
+    ...NS7, v(x.couvertures_txt != null ? x.couvertures_txt : x.couvertures), NSP]));
+  else crows.push(['0', D.conseil.nom, ...NS7, v(D.conseil.couvertures), NSP]);
 }
-c.push(table([480, 1880, 980, 1020, 740, 740, 900, 900, 1000, 978],
+depts.forEach(d => {
+  crows.push([String(d.n), d.nom, v(d.abonnes), v(d.abDeltaPct), v(d.nbPosts), v(d.sitePosts),
+    v(d.interactions), v(d.taux), v(d.tauxPrecConsolide), v(d.couvertures), v(d.couvCommunes ?? 0)]);
+  if (d.n === 6 && d.couvRegionales != null)
+    crows.push(['', 'منها أنشطة للسلطات المحلية (الإدارة الإقليمية والمنتخبون المحليون)', ...NS7, v(d.couvRegionales), NSP]);
+});
+c.push(table([420, 1700, 900, 900, 640, 640, 860, 820, 920, 920, 918],
   ['م', 'القطاع', 'المتابعون على فيسبوك', 'التغير الأسبوعي للمتابعين', 'منشورات فيسبوك', 'منشورات الموقع',
-    'إجمالي التفاعلات (مؤقت)', 'وسيط نسبة التفاعل (مؤقت)', 'وسيط نسبة التفاعل للأسبوع السابق (نهائي)', 'التغطيات على المواقع الإخبارية الموريتانية الخاصة'],
-  crows, { centerFrom: 2, size: 18, headSize: 15 }));
-c.push(gap(60));
-// 3.8 : ligne 0 couvrant plusieurs réunions du Conseil des ministres dans la même semaine.
-const accordTaghtiya = n => { const r = n % 100;            // règle d'accord : deux derniers chiffres
-  return r === 1 ? 'تغطية واحدة' : r === 2 ? 'تغطيتان' : (r >= 3 && r <= 10) ? 'تغطيات' : 'تغطية'; };
-const reunions = (D.conseil && Array.isArray(D.conseil.par_reunion)) ? D.conseil.par_reunion : [];
-if (false && reunions.filter(x => x.date).length >= 2) {   // 3.9 : remplacé par les lignes 0 par réunion
-  const k = reunions.filter(x => x.date).length;
-  const nb = k === 2 ? 'اجتماعين' : (k <= 10 ? k + ' اجتماعات' : k + ' اجتماعا');
-  const parts = reunions.map(x => x.couvertures_txt + ' ' + accordTaghtiya(x.couvertures) +
-    (x.date ? ' لاجتماع ' + x.date_ar : ' دون تحديد الاجتماع'));
-  c.push(P('تشمل تغطيات السطر 0 ' + nb + ' لمجلس الوزراء: ' + parts.slice(0, -1).join('، ') + '، و' + parts[parts.length - 1] + '.',
-    { color: TEXT, after: 120 }));
-}
-c.push(...SRC([
-  'المصدر: الصفحات الرسمية على فيسبوك، والمواقع الإلكترونية للقطاعات، والمواقع الإخبارية الموريتانية الخاصة.',
-  'القيم «المؤقتة» مقيسة يوم الجمعة التالي لنهاية الأسبوع نحو الساعة 04:00.',
-  'القيم «النهائية» مقيسة بعد ستة أيام على الأقل من النشر، وهي المعتمدة في المقارنة بين الأسابيع.',
-  'في غياب أهداف اتصالية معلنة، يقارن هذا الجدول دون أن يرتّب.']));
+    'إجمالي التفاعلات (مؤقت)', 'وسيط نسبة التفاعل (مؤقت)', 'وسيط نسبة التفاعل للأسبوع السابق (نهائي)',
+    'التغطيات: أنشطة القطاع المنفردة', 'التغطيات: أنشطة مشتركة'],
+  crows, { centerFrom: 2, size: 15, headSize: 13 }));
+c.push(gap(120));
+// Activités communes
+c.push(P('الأنشطة المشتركة بين القطاعات', { bold: true, color: NAVY, size: 30, after: 100, keepNext: true }));
+const acts = (D.activites || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)) || a.m - b.m);
+if (acts.length) {
+  c.push(table([420, 1500, 1700, 4918, 1100], ['م', 'تاريخ أول تغطية', 'طبيعة النشاط', 'القطاعات المعنية', 'التغطيات'],
+    acts.map((a, i) => [String(i + 1), v(a.date_ar), a.nature && String(a.nature).trim() ? a.nature : 'نشاط مشترك',
+      a.noms || etListe((a.depts || []).map(nomDept)), v(a.couvertures)]), { centerFrom: 4, size: 18, headSize: 18 }));
+} else c.push(P('لم يُرصد هذا الأسبوع أي نشاط مشترك بين القطاعات.', { color: TEXT }));
 
 // ---------------------------------------------------------------- Fiches
 c.push(pageBreak());
 c.push(...H1('ثالثا: بطاقات القطاعات'));
-// 3.13 : explication de la colonne des cumuls
-c.push(P('يتضمن عمود «التراكمي منذ 27/11» في كل بطاقة نسبة تغيّر عدد المتابعين منذ 27/11/2026، ومجموع القيم الأسبوعية للمؤشرات الأخرى منذ الأسبوع الأول للرصد (من 27/11/2026 إلى 03/12/2026)، وحتى الأسبوع السابق بالنسبة إلى التفاعلات النهائية. وإذا لم يُقَس المؤشر في جميع الأسابيع، يُذكر بين قوسين عدد الأسابيع المقيسة.', { color: TEXT, after: 160, line: 400 }));
-const AXES = { 'أ. الجمهور': GREEN, 'ب. الإنتاج': NAVY, 'ج. التفاعل': PURPLE, 'د. التجاوب': ORANGE,
-  'ه. المواقع الإخبارية': RED, 'و. الموقع الإلكتروني': NEW };
-const axe = t => { const k = Object.keys(AXES).find(k => String(t).startsWith(k)); return k ? AXES[k] : (String(t).startsWith('ج.') ? PURPLE : EMPTY); };
+const AXE_C = { 'الجمهور': GREEN, 'الإنتاج': NAVY, 'التفاعل (الأسبوع الحالي، مؤقت)': PURPLE, 'التفاعل (الأسبوع السابق، نهائي)': PURPLE,
+  'المواقع الإخبارية الموريتانية الخاصة': RED, 'الموقع الإلكتروني للقطاع': NEW };
+const axe = t => AXE_C[t] || EMPTY;
+// Phrase chiffrée de la fiche (écrite ici, à partir des chiffres) ; la phrase rédigée ("constat") la suit.
+function recap(d, idx) {
+  const ph = [];
+  const n = ent(d.nbPosts), I = d.interactions, pctAb = MANQUE(d.abDeltaPct) ? null : d.abDeltaPct;
+  if (d.nbPosts === NA) ph.push('لا يملك القطاع صفحة رسمية على فيسبوك.');
+  else if (n === null) ph.push('لم يكتمل هذا الأسبوع رصد صفحة القطاع على فيسبوك.');
+  else if (n === 0) ph.push('خلت صفحة القطاع على فيسبوك من أي منشور جديد طوال الأسبوع' + (pctAb ? '، وتغير عدد متابعي الصفحة بنسبة ' + pctAb + '.' : '.'));
+  else {
+    const objet = n === 1 ? 'منشورا واحدا' : n === 2 ? 'منشورين' : acc(n, F_POST_A);
+    const sujet = n === 1 ? 'وسجل هذا المنشور ' : n === 2 ? 'وسجل المنشوران ' : 'وسجلت هذه المنشورات ';
+    const inter = MANQUE(I) ? '' : accTxt(I, F_INT) + ' يوم الجمعة نحو الساعة 04:00';
+    const tx = MANQUE(d.taux) || d.taux === 'لا منشورات' ? '' : '، بوسيط نسبة تفاعل قدره ' + d.taux;
+    if (idx % 2 === 0)
+      ph.push('نشرت صفحة القطاع على فيسبوك ' + objet + ' خلال الأسبوع' + (inter ? '، ' + sujet + inter + tx : '')
+        + (pctAb ? '، وتغير عدد متابعي الصفحة بنسبة ' + pctAb : '') + '.');
+    else
+      ph.push('على مستوى فيسبوك، نشرت صفحة القطاع خلال الأسبوع ' + objet + (inter ? ' ' + (n <= 2 ? (n === 1 ? 'سجل ' : 'سجلا ') : 'سجلت ') + inter + tx : '')
+        + (pctAb ? '، مع تغير في عدد متابعي الصفحة قدره ' + pctAb : '') + '.');
+  }
+  // site et couvertures, dans une même phrase
+  const sp = ent(d.sitePosts);
+  let s = '';
+  if (d.dispoGlobale !== 'لا موقع' && sp !== null && sp > 0)
+    s = 'ونشر الموقع الإلكتروني للقطاع ' + (sp === 1 ? 'منشورا واحدا' : sp === 2 ? 'منشورين' : acc(sp, F_POST_A)) + ' خلال الفترة نفسها، فيما رصدت ';
+  else s = 'ورصدت ';
+  const cv = ent(d.couvertures) || 0, det = Array.isArray(d.communesDetail) ? d.communesDetail : [];
+  const com = det.map(x => (x.couvertures === 1 ? 'تغطية واحدة' : x.couvertures === 2 ? 'تغطيتين' : acc(x.couvertures, F_COUV))
+    + ' لنشاط مشترك للقطاع مع ' + etListe((x.avec || []).map(nomDept)));
+  const objetC = (k, quoi) => k === 2 ? 'تغطيتين تخصان ' + quoi : (k === 1 ? 'تغطية واحدة' : acc(k, F_COUV)) + ' ذات صلة ب' + quoi;
+  if (cv === 0) {
+    s = (s === 'ورصدت ' ? 'ولم ترصد ' : s.replace(/فيما رصدت $/, 'ولم ترصد ')) + 'المواقع الإخبارية الموريتانية الخاصة أي تغطية '
+      + (com.length ? 'لأنشطة القطاع المنفردة، فيما رصدت ' + com.join('، و') : 'ذات صلة بالقطاع');
+  } else s += 'المواقع الإخبارية الموريتانية الخاصة ' + objetC(cv, com.length ? 'أنشطة القطاع المنفردة' : 'القطاع')
+    + (com.length ? '، و' + com.join('، و') : '');
+  if (d.dispoGlobale === 'لا موقع') s += '، علما بأنه لا يملك موقعا إلكترونيا مؤسسيا';
+  ph.push(s + '.');
+  if (d.dispoGlobale !== 'لا موقع' && sp === 0) ph.push('ولم يعرف الموقع الإلكتروني للقطاع أي نشاط جديد.');
+  if (d.dispoGlobale === '0%') ph.push('أما الموقع الإلكتروني للقطاع فتعذر الوصول إليه طوال فترة القياس.');
+  const k = d.precSansMesure || 0;
+  if (k) ph.push('ولا تشمل القيمة النهائية لتفاعلات الأسبوع السابق ' + (k === 1 ? 'منشورا على صفحة القطاع تعذر قياسه بعد ستة أيام من نشره'
+    : k === 2 ? 'منشورين على صفحة القطاع تعذر قياسهما بعد ستة أيام من نشرهما' : acc(k, F_POST_A) + ' على صفحة القطاع تعذر قياسها بعد ستة أيام من نشرها') + '.');
+  return ph.join(' ');
+}
 depts.forEach((d, idx) => {
-  if (idx > 0 && idx % 2 === 0) c.push(pageBreak());
-  // 3.12 : variation hebdomadaire d'un indicateur (champ variations de preparer_donnees.py 2.4), au format des abonnés.
-  const vr = k => { const x = (d.variations || {})[k]; if (!x) return NA;
-    return (MANQUE(x.pct) || MANQUE(x.abs)) ? v(x.abs) : v(x.abs) + ' (' + v(x.pct) + ')'; };
-  // 3.13 : cumul depuis le début de la veille (champ cumuls de preparer_donnees.py 2.5).
-  const vc = k => { const x = (d.cumuls || {})[k]; return x === undefined ? NA : v(x); };
+  const es = d.ecartsSemaine || {}, eb = d.ecartsBase || {};
+  const w = (o, k) => (o[k] === undefined ? NA : v(o[k]));
   c.push(...H2('بطاقة ' + d.nom));
-  const rows0 = [
-    ['أ. الجمهور', 'عدد المتابعين', v(d.abonnes), v(d.abDeltaAbs) + ' (' + v(d.abDeltaPct) + ')', v(d.abCumulPct)],
-    ['ب. الإنتاج', 'عدد منشورات الأسبوع على فيسبوك', v(d.nbPosts), vr('nbPosts'), vc('nbPosts')],
-    ['', 'عدد المنشورات الجديدة على الموقع', v(d.sitePosts), vr('sitePosts'), vc('sitePosts')],
-    ['', 'عدد الأيام دون نشر (كل القنوات)', v(d.joursSans), NA, NA],
-    ['ج. التفاعل (الأسبوع الحالي، مؤقت)', 'إجمالي ردود الفعل', v(d.reactions), vr('reactions'), vc('reactions')],
-    ['', 'إجمالي التعليقات', v(d.comments), vr('comments'), vc('comments')],
-    ['', 'إجمالي المشاركات', v(d.shares), vr('shares'), vc('shares')],
-    ['', 'إجمالي التفاعلات', v(d.interactions), vr('interactions'), vc('interactions')],
-    ['', 'وسيط نسبة التفاعل', v(d.taux), vr('taux'), NA],
-    ['ج. مكرر: التفاعل (الأسبوع السابق، نهائي)', 'إجمالي التفاعلات', v(d.interactionsPrecConsolide), vr('interactionsPrecConsolide'), vc('interactionsPrecConsolide')],
-    ['', 'وسيط نسبة التفاعل', v(d.tauxPrecConsolide), v(d.tauxConsolideDelta || NA), NA],
-    ['د. التجاوب', 'أسئلة المواطنين في التعليقات والرد عليها', v(d.reactivite), NA, NA],
-    ['ه. المواقع الإخبارية الموريتانية الخاصة', 'التغطيات على المواقع الإخبارية الموريتانية الخاصة', v(d.couvertures), vr('couvertures'), vc('couvertures')],
-    ['و. الموقع الإلكتروني', 'نسبة إتاحة الموقع (كل الساعات / أوقات الذروة)', v(d.dispoGlobale) + ' / ' + v(d.dispoPointe), NA, NA],
+  const rows = [
+    ['الجمهور', 'عدد المتابعين', v(d.abonnes), w(es, 'abonnes'), w(eb, 'abonnes')],
+    ['الإنتاج', 'عدد منشورات الأسبوع على فيسبوك', v(d.nbPosts), w(es, 'nbPosts'), w(eb, 'nbPosts')],
+    ['', 'عدد المنشورات الجديدة على الموقع', v(d.sitePosts), w(es, 'sitePosts'), w(eb, 'sitePosts')],
+    ['', 'منها منشورات باللغتين', v(d.siteBilingues), w(es, 'siteBilingues'), w(eb, 'siteBilingues')],
+    ['', 'عدد الأيام دون نشر (كل القنوات)', v(d.joursSans), w(es, 'joursSans'), w(eb, 'joursSans')],
+    ['التفاعل (الأسبوع الحالي، مؤقت)', 'إجمالي ردود الفعل', v(d.reactions), NSP, NSP],
+    ['', 'إجمالي التعليقات', v(d.comments), NSP, NSP],
+    ['', 'إجمالي المشاركات', v(d.shares), NSP, NSP],
+    ['', 'إجمالي التفاعلات', v(d.interactions), NSP, NSP],
+    ['', 'وسيط نسبة التفاعل', v(d.taux), NSP, NSP],
+    ['التفاعل (الأسبوع السابق، نهائي)', 'إجمالي التفاعلات', v(d.interactionsPrecConsolide), w(es, 'final'), w(eb, 'final')],
+    ['', 'وسيط نسبة التفاعل', v(d.tauxPrecConsolide), w(es, 'tauxFinal'), w(eb, 'tauxFinal')],
+    ['المواقع الإخبارية الموريتانية الخاصة', 'تغطيات أنشطة القطاع المنفردة', v(d.couvertures), w(es, 'couvertures'), w(eb, 'couvertures')],
+    ['', 'تغطيات الأنشطة المشتركة (تُعرض منفصلة ولا تُجمع)', v(d.couvCommunes ?? 0), w(es, 'couvCommunes'), w(eb, 'couvCommunes')],
+    ['الموقع الإلكتروني للقطاع', 'نسبة إتاحة الموقع (كل الساعات / أوقات الذروة)',
+      d.dispoGlobale === 'لا موقع' ? NA : v(d.dispoGlobale) + ' / ' + v(d.dispoPointe), w(es, 'dispo'), w(eb, 'dispo')],
   ];
-  // 3.11 : dans la fiche, sous la ligne des couvertures, celles des activités menées par le ministre par intérim.
-  const rows = rows0.flatMap(r => (d.couvInterim && r[0].startsWith('ه.'))
-    ? [r, ['', 'منها تغطيات لأنشطة الوزير بالوكالة عن وزير آخر', v(d.couvInterim), NA, NA]] : [r]);
-  c.push(table([1900, 3138, 1400, 1700, 1500], ['المحور', 'المؤشر', 'القيمة', 'التغيّر الأسبوعي', 'التراكمي منذ 27/11'],
-    rows, { axe, centerFrom: 2, size: 20, headSize: 20 }));
-  if (d.constat) c.push(P([run('في المجمل، ', { bold: true, color: NAVY }), run(d.constat, { color: TEXT })], { before: 100 }));
+  c.push(table([2300, 3538, 1200, 1400, 1200], ['المحور', 'المؤشر', 'القيمة', 'التغير الأسبوعي', 'التغير التراكمي منذ ' + v(D.base_ecarts)],
+    rows, { axe, centerFrom: 2, size: 17, headSize: 17, keep: true, pad: 20, line: 240 }));
+  const txt = recap(d, idx) + (d.constat && String(d.constat).trim() ? ' ' + String(d.constat).trim() : '');
+  c.push(P(txt, { color: TEXT, size: 24, before: 100, after: 200, line: 330 }));
 });
 
-// ---------------------------------------------------------------- Rabi'an : disponibilité des sites (rubrique nouvelle)
+// ---------------------------------------------------------------- Rabi'an : disponibilité des sites
 c.push(pageBreak());
 c.push(...H1('رابعا: إتاحة المواقع الإلكترونية للقطاعات', NEW));
 const DS = D.disponibilite || {};
-c.push(P('تُقاس إتاحة كل موقع مرة كل ساعة على الأقل طوال الأسبوع، ويُفرد قياس الساعة العاشرة صباحا والساعة الثامنة مساء بوصفهما وقتي ذروة.', { color: TEXT, after: 40 }));
-c.push(P('الموقع «متاح» إذا عرض صفحته الرئيسية في أقل من 25 ثانية؛ وتُعدّ صفحة الصيانة عدم إتاحة.', { color: TEXT, after: 40 }));
-c.push(P('وهذه ملاحظات عمومية يمكن لأي زائر التحقق منها، ولا تتضمن أي اختبار أمني.', { color: TEXT, after: 120 }));
+c.push(P('تُختبر إتاحة المواقع الإلكترونية المؤسسية للقطاعات كل ساعة طوال أيام الأسبوع، وتُحسب لها نسبة إتاحة إجمالية، ونسبة خاصة بوقتي الذروة: الساعة العاشرة صباحا والساعة الثامنة مساء. تعد الملاحظات التالية معلومات عامة يمكن لأي زائر التحقق منها، ولا تتضمن أي اختبار أمني.', { color: TEXT, after: 100 }));
+[
+  'يُعد الموقع متاحا إذا عرض صفحته الرئيسية في أقل من 25 ثانية، وغير متاح ما دام خاضعا للصيانة.',
+  'لا يُحتسب الموقع ضمن المواقع التي تواجه مشاكل في الوصول إلا إذا قلت نسبة إتاحته الإجمالية عن 98%، أي إذا تعذر الوصول إليه أربع ساعات أو أكثر خلال أسبوع قياس كامل؛ أما الانقطاعات الأقصر فتظهر في نسبة الإتاحة، ويشير إليها الجدول بعبارة «انقطاع عابر».',
+].forEach(l => c.push(puce(l)));
 if (DS.resume) c.push(P(DS.resume, { color: TEXT, after: 160 }));
 const drows = (DS.lignes || []).slice().sort((a, b) => a.n - b.n).map(l => [String(l.n), v(l.nom), v(l.site), v(l.releves),
   v(l.globale), v(l.pointe), v(l.temps), v(l.certificat), v(l.anomalies)]);
 if (drows.length) {
-  c.push(table([480, 1760, 1500, 760, 800, 900, 820, 1200, 1418],
-    ['م', 'القطاع', 'الموقع', 'عدد القياسات', 'الإتاحة الإجمالية', 'الإتاحة في أوقات الذروة', 'متوسط زمن الاستجابة', 'شهادة الأمان', 'ملاحظات'],
-    drows, { head: NEW, centerFrom: 3, size: 17, headSize: 15 }));
-} else {
-  c.push(P('بيانات الإتاحة: ناقصة.', { size: SMALL }));
-}
+  c.push(table([420, 1500, 1900, 700, 760, 820, 760, 1100, 1678],
+    ['م', 'القطاع', 'الموقع', 'عدد الاختبارات', 'الإتاحة الإجمالية', 'الإتاحة في أوقات الذروة', 'متوسط زمن الاستجابة', 'أفق شهادة الأمان', 'ملاحظات'],
+    drows, { head: NEW, centerFrom: 3, size: 16, headSize: 15 }));
+} else c.push(P('بيانات الإتاحة: ناقصة.', { size: SMALL }));
 c.push(gap(60));
-c.push(...SRC(['المصدر: قياسات تُجرى مرة كل ساعة على الأقل لصفحات المواقع الرئيسية.', '«لا موقع»: القطاع لا يملك موقعا.', '«غير مقيس»: لم يُجرَ أي قياس في الفترة.',
-  '«100%»: نجحت جميع القياسات؛ ويُذكر عدد القياسات التي تعذّر فيها الوصول إلى الموقع في عمود الملاحظات.',
-  'يُستبعد من الحساب كل قياس تعذّر فيه الوصول في الوقت نفسه إلى ثلاثة مواقع أو أكثر متاحة عادة، لأن مصدره أداة القياس لا المواقع.']));
+c.push(...SRC(['المصدر: قياسات صفحات المواقع الرئيسية على رأس كل ساعة.']));
 
 // ---------------------------------------------------------------- Annexe : méthodologie
 c.push(pageBreak());
-c.push(...H1('الملحق: المنهجية والحدود'));
+c.push(...H1('ملحق: المنهجية'));
 [
-  'الأسبوع المرجعي من الجمعة 00:00 إلى الخميس 23:59 بتوقيت نواكشوط.',
-  'المتابعون: العدد الدقيق المقيس يوم الجمعة التالي لنهاية الأسبوع نحو الساعة 04:00؛ وتُحسب التغيرات بالأرقام فقط دون أي وصف تقييمي.',
-  'التفاعل: مجموع ردود الفعل والتعليقات والمشاركات. نسبة التفاعل لكل منشور = تفاعلاته مقسومة على عدد متابعي الصفحة يوم القياس؛ ويُعرض وسيط هذه النسب.',
-  'القيمة «المؤقتة» مقيسة يوم الجمعة التالي لنهاية الأسبوع نحو الساعة 04:00، و«النهائية» بعد ستة أيام على الأقل من النشر، وهي المعتمدة في المقارنة بين الأسابيع.',
-  'الإنتاج: يُعدّ المنشور الصادر باللغتين منشورا واحدا. وتُحسب أيام عدم النشر على كل القنوات مجتمعة (فيسبوك والموقع).',
-  'المواقع الإلكترونية للقطاعات: يُعدّ عدد المنشورات «ناقصة» إذا تعذّر قياسه، ومن ذلك الموقع الذي لم يُرصد عليه أي مقال منذ بدء المتابعة؛ ولا يُحتسب عدد المنشورات الصادرة باللغتين على المواقع، لتعذّر المطابقة الموثوقة بين نسختيها العربية والفرنسية.',
-  'التغطيات: الأخبار المنشورة على المواقع الإخبارية الموريتانية الخاصة عن نشاط القطاع خلال الأسبوع؛ ويُعدّ الخبر الواحد تغطية واحدة لكل موقع.',
-  'لا يُستخدم في هذا التقرير أي مقياس من قبيل «القيمة الإعلانية المعادلة»، انسجاما مع مبادئ برشلونة 4.0 الصادرة عن الرابطة الدولية لقياس الاتصال وتقييمه (AMEC).',
-  'جُمعت البيانات من مصادر متاحة للعموم، ولا يُحفظ أي اسم أو تعليق لمواطن.',
-  '«ناقصة»: معطى لم يُجمع هذا الأسبوع. «غ.م»: غير متاح أو قناة غير موجودة. «لا منشورات»: لم تُرصد أي منشورات، فلا تُحسب نسبة تفاعل.',
+  'الأسبوع المرجعي من الجمعة 00:00 إلى الخميس 23:59.',
+  'المتابعون: يتم جرد العدد الدقيق يوم الجمعة التالي لنهاية الأسبوع نحو الساعة 04:00؛ وتحسب التغيرات بالأرقام فقط دون أي وصف تقييمي.',
+  'التفاعل: يعني مجموع ردود الفعل والتعليقات والمشاركات.',
+  'نسبة التفاعل لكل منشور = تفاعلاته مقسومة على عدد متابعي الصفحة يوم القياس. ويعرض وسيط هذه النسب.',
+  'القيمة «المؤقتة» مقيسة يوم الجمعة التالي لنهاية الأسبوع نحو الساعة 04:00.',
+  'القيمة «النهائية» مقيسة بعد ستة أيام من النشر، وهي المعتمدة في المقارنة بين الأسابيع.',
+  'الإنتاج: يعد المنشور الصادر باللغتين منشورا واحدا، ويُذكر ازدواج اللغة بوصفه مؤشرا نوعيا. وتحتسب أيام عدم النشر على كل القنوات مجتمعة (فيسبوك والموقع).',
+  'تأريخ منشورات المواقع الإلكترونية يعتمد التاريخ الذي يحدده الموقع نفسه، وعند غيابه يُعتمد وقت أول رصد للمنشور، إذ يتم الرصد على رأس كل ساعة.',
+  'التغطيات: الأخبار المنشورة على المواقع الإخبارية الموريتانية الخاصة عن نشاط القطاع خلال الأسبوع؛ ويعد الخبر الواحد تغطية واحدة لكل موقع.',
+  'الأنشطة المشتركة: النشاط الذي ينفذه قطاعان أو أكثر بشكل تشاركي. تُحتسب تغطياته مرة واحدة في جدول الأنشطة المشتركة، وتعرض في بطاقة كل قطاع معني منفصلة عن تغطيات أنشطته المنفردة، دون أن تُجمع معها. ويُعد إجمالي التغطيات في الملخص كل تغطية مرة واحدة، ولو تعلقت بأكثر من قطاع.',
+  'لا يستخدم التقرير معطيات ناجمة عن «القيمة الإعلانية المعادلة»، انسجاما مع مبادئ برشلونة 4.0 الصادرة عن الرابطة الدولية لقياس الاتصال وتقييمه.',
+  'يتم جمع البيانات من مصادر متاحة للعموم.',
+  '«ناقصة»: تعني عدم رصد المعطى لهذا الأسبوع.',
+  '«غ.م»: يعني أن المعطى غير متاح أو أن القناة غير موجودة.',
+  'التغير الأسبوعي: الفرق بين قيمة الأسبوع وقيمة الأسبوع السابق. والتغير التراكمي: الفرق مع قيمة أسبوع الأساس، من ' + v(D.base_du) + ' إلى ' + v(D.base_au) + '، وهو أول أسبوع شمله الرصد بقنواته الثلاث، وقد أعيد احتسابها وفق قواعد الاحتساب الحالية؛ وتقارن التفاعلات النهائية بالقيم النهائية لذلك الأسبوع. ويُعبَّر عن تغير عدد المتابعين بالنسبة المئوية، وعن تغير نسبة إتاحة الموقع ووسيط نسبة التفاعل بالنقاط المئوية.',
+  '«لا منشورات»: يعني أن البحث لم يرصد أي منشور.',
+  '«لا ينطبق»: تعني أن المؤشر لا يخص السطر المعني (كالاجتماع الأسبوعي لمجلس الوزراء)، أو أن التغير لا يُحسب (كالتفاعلات المؤقتة التي لا تكتمل إلا بعد ستة أيام من النشر).',
 ].forEach(l => c.push(puce(l)));
 
-// ---------------------------------------------------------------- Feuille de route (fin de chaque rapport)
+// ---------------------------------------------------------------- Feuille de route
 const tqr = k => k === 1 ? 'التقرير القادم' : k === 2 ? 'بعد تقريرين' : (k <= 10 ? 'بعد ' + k + ' تقارير' : 'بعد ' + k + ' تقريرا');
 const etat = de => isNaN(NUM) ? '-' : (NUM >= de ? 'سارية' : tqr(de - NUM));
 c.push(pageBreak());
 c.push(...H1('خارطة طريق توسيع الرصد'));
-c.push(P('يتوسع الرصد تدريجيا وفق الخارطة المعلنة في العدد صفر (27 نوفمبر 2026). ويبيّن العمود الأخير موقع هذا العدد منها.', { color: TEXT, after: 140 }));
+c.push(P('سيتوسع الرصد تدريجيا وفق الخارطة المعلنة في التقرير صفر (27 نوفمبر 2026).', { color: TEXT, after: 140 }));
 c.push(table([1500, W - 3800, 2300], ['ابتداء من', 'القنوات المضافة إلى الرصد الأسبوعي', 'الوضع عند هذا العدد'], [
   ['التقرير 11', 'قنوات يوتيوب المؤسسية، والملفات المؤسسية القطاعية على موسوعة ويكيبيديا الحرة', etat(11)],
   ['التقرير 21', 'الحضور المؤسسي على تيك توك ولينكدين', etat(21)],
@@ -381,20 +436,20 @@ c.push(table([1500, W - 3800, 2300], ['ابتداء من', 'القنوات ال�
 ], { labelCol: true, centerFrom: 2, size: 20, headSize: 20, keep: true }));
 
 // ---------------------------------------------------------------- Document
-const enTete = 'التقرير الأسبوعي لرصد الحضور الرقمي المؤسسي، العدد ' + v(D.numero) + '، الفترة من ' + v(D.du) + ' إلى ' + v(D.au);
-const doc = new Document({ creator: 'محمد المشري الرباني', title: 'التقرير الأسبوعي لرصد الحضور الرقمي المؤسسي، العدد ' + v(D.reference) + '/المرصد',
+const enTete = 'التقرير الأسبوعي لرصد الحضور الرقمي المؤسسي - ' + v(D.du) + ' إلى ' + v(D.au);
+const doc = new Document({ creator: 'محمد المشري الرباني', title: 'التقرير الأسبوعي لرصد الحضور الرقمي المؤسسي ' + v(D.reference) + '/المرصد',
   description: 'générateur ' + GENERATEUR_VERSION + ' ; calculs ' + (D.version_calculs || '-'),
   styles: { default: { document: { run: { font: FONT, size: BODY, color: TEXT, rightToLeft: true } } } },
   sections: [
     { properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 3300, bottom: 1500, left: MARGE, right: MARGE } } },
       children: garde },
     { properties: { type: SectionType.NEXT_PAGE, page: { size: { width: 11906, height: 16838 },
-        margin: { top: 1300, bottom: 1200, left: MARGE, right: MARGE }, pageNumbers: { start: 1 } } },
+        margin: { top: 1300, bottom: 1200, left: MARGE, right: MARGE }, pageNumbers: { start: 2 } } },
       headers: { default: new Header({ children: [new Paragraph({ bidirectional: true, alignment: AlignmentType.START,
         children: [run(enTete, { size: 18, color: GREYT })] })] }) },
       footers: { default: new Footer({ children: [new Paragraph({ bidirectional: true, alignment: AlignmentType.CENTER,
-        children: [run('صفحة ', { size: 20, color: GREYT }), new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 20, color: GREYT })] })] }) },
+        children: [run('العدد ' + v(D.numero) + ' - الصفحة ', { size: 20, color: GREYT }),
+          new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 20, color: GREYT })] })] }) },
       children: c },
   ] });
 Packer.toBuffer(doc).then(b => { fs.writeFileSync(process.argv[3], b); console.log('OK', b.length); });
-

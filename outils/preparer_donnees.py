@@ -1,6 +1,25 @@
 #!/usr/bin/env python3
 """
-Calculs FIGÉS du rapport hebdomadaire (version 2.8, 25/12/2026).
+Calculs FIGÉS du rapport hebdomadaire (version 2.9, 01/01/2027).
+
+2.9 : structure du rapport n°5 validé par l'utilisateur (01/01/2027), pour generer_rapport.js 3.17.
+(1) COUVERTURES : chaque article (même titre, même source) est compté une seule fois ; un article rattaché à
+plusieurs secteurs est une « activité commune » (champ "couvCommunes" de chaque secteur concerné, tableau
+"activites" des activités communes, regroupées par secteurs et par dates proches), sauf s'il concerne le
+Conseil des ministres (n°0 seul), un secteur tenu par intérim (ce secteur seul) ou la Primature (Primature
+seule). "couvertures" ne contient plus que les activités propres du secteur ; le total du résumé compte chaque
+article une fois ; "couvRegionales" (n°6) ne porte que sur ses activités propres. Voir couvertures().
+(2) INTERACTIONS DÉFINITIVES : la somme des publications mesurées après six jours est donnée même si certaines
+n'ont pas pu l'être ; leur nombre est indiqué ("precSansMesure" par secteur, "sans_mesure" dans "evolution").
+(3) ÉCARTS : "ecartsSemaine" (écart avec la semaine précédente) et "ecartsBase" (écart avec la semaine de base
+du 04 au 10/12/2026, recalculée avec les règles actuelles) de chaque secteur, textes prêts à afficher ;
+abonnés en %, وسيط et disponibilité en points.
+(4) SITES : publications bilingues toujours « غ.م » (appariement des versions arabe et française non fiable ;
+"siteLangues" donne les langues relevées, pour la rédaction) ; problème d'accès = disponibilité globale inférieure à 98 % ; observations
+« أعطال » (moins de 98 %), « انقطاع عابر » (de 98 % à moins de 100 %), « صيانة » ; nombre de tests = heures mesurées.
+(5) NOMS DE PAGES : plus d'exception pour Taazour. (6) Données pour la rédaction (formats, langues et jours de
+publication par secteur) et chiffres du résumé en points clés ("totaux", "structure_chiffres").
+Les autres chiffres ne changent pas.
 
 2.8 : heure réelle des relevés — si l'heure médiane des relevés exacts d'abonnés (audience_fb.jsonl) de la semaine
 diffère de plus d'une heure de celle de la semaine précédente, champ "avertissement_horaire" (phrase prête à
@@ -102,7 +121,9 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-VERSION = "2.8"
+VERSION = "2.9"
+BASE_ECARTS = datetime(2026, 12, 4, tzinfo=timezone.utc)   # v2.9 : semaine de base des écarts cumulés
+JOURS = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
 UTC = timezone.utc
 DEBUT_VEILLE = datetime(2026, 11, 27, tzinfo=UTC)          # semaine 0 (cas zéro)
 MOIS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغشت",
@@ -160,8 +181,9 @@ def pct(x: float, dec: int = 1, signe: bool = True) -> str:
     return s + "%"
 
 
-def date_ar(d: datetime) -> str:
-    return f"{d.day:02d} {MOIS[d.month - 1]} {d.year}"
+def date_ar(d: datetime, annee: bool = True) -> str:
+    j = "فاتح" if d.day == 1 else f"{d.day:02d}"          # v2.9 : « فاتح يناير »
+    return f"{j} {MOIS[d.month - 1]}" + (f" {d.year}" if annee else "")
 
 
 def dept_de(l: dict):
@@ -507,12 +529,116 @@ def reprises_rimnow(lignes: list[dict], debut: datetime, fin: datetime, par_reun
     return compte, a_verif
 
 
+PRIMATURE = 1
+
+
+def couvertures(lignes: list[dict], debut: datetime, fin: datetime, noms: dict | None = None) -> dict:
+    """v2.9 : couvertures de la semaine, chaque article (même titre, même source) compté une seule fois.
+    Rattachements retenus après annulations (annule, remplace_dept) ; puis, pour un article rattaché à
+    plusieurs départements, dans cet ordre :
+      1) département 0 (Conseil des ministres) parmi eux -> département 0 seul ;
+      2) article marqué "interim" pour l'un d'eux -> ce département (tenu par intérim) seul ;
+      3) Primature (n°1) parmi eux -> Primature seule (activité présidée par le Premier ministre) ;
+      4) sinon -> activité commune à ces départements : comptée à part (couvCommunes de chacun),
+         une seule fois dans le total et dans le tableau des activités communes.
+    Un article rattaché à un seul département est une couverture de ses activités propres (solo)."""
+    annules, marques, marques_int = set(), set(), set()
+    for l in lignes:
+        n_ = dept_de(l)
+        if l.get("annule") is True and n_ is not None:
+            annules.add(_cle_rim(n_, l))
+        if l.get("autorite_regionale") is True and n_ is not None:
+            marques.add(_cle_rim(n_, l))
+        if l.get("interim") is True and n_ is not None:
+            marques_int.add(_cle_rim(n_, l))
+        r = l.get("remplace_dept")
+        if r is None:
+            continue
+        for x in (r if isinstance(r, list) else [r]):
+            try:
+                annules.add(_cle_rim(int(x), l))
+            except (TypeError, ValueError):
+                pass
+    art: dict[tuple, dict] = {}                  # (titre, source) -> {depts, date, conseil_du, a_verifier}
+    for l in lignes:
+        d = l.get("date_publication") or l.get("date_iso")
+        n = dept_de(l)
+        if not d or n is None:
+            continue
+        try:
+            t = from_iso(d)
+        except ValueError:
+            continue
+        if not (debut <= t < fin):
+            continue
+        k = _cle_rim(n, l)
+        if k in annules:
+            continue
+        a = art.setdefault(k[1:], {"depts": set(), "date": t, "conseil_du": "", "a_verifier": False})
+        a["depts"].add(n)
+        a["date"] = min(a["date"], t)
+        if n == 0 and l.get("conseil_du"):
+            a["conseil_du"] = str(l.get("conseil_du"))[:10]
+        a["a_verifier"] = a["a_verifier"] or bool(l.get("a_verifier"))
+    res = {"solo": defaultdict(int), "communes": defaultdict(int), "total": 0, "communes_total": 0,
+           "par_reunion": {}, "regionales": defaultdict(int), "interims": defaultdict(int), "a_verif": 0,
+           "activites": [], "detail": defaultdict(list)}
+    groupes: dict[frozenset, list] = defaultdict(list)
+    for (titre, source), a in art.items():
+        ds = a["depts"]
+        res["total"] += 1
+        res["a_verif"] += 1 if a["a_verifier"] else 0
+        int_ = [n for n in ds if (n, titre, source) in marques_int]
+        if 0 in ds:
+            res["solo"][0] += 1
+            res["par_reunion"][a["conseil_du"]] = res["par_reunion"].get(a["conseil_du"], 0) + 1
+        elif int_:
+            n = min(int_)
+            res["solo"][n] += 1
+            res["interims"][n] += 1
+        elif len(ds) == 1 or PRIMATURE in ds:
+            n = PRIMATURE if PRIMATURE in ds else next(iter(ds))
+            res["solo"][n] += 1
+            if (n, titre, source) in marques:
+                res["regionales"][n] += 1
+        else:
+            res["communes_total"] += 1
+            for n in ds:
+                res["communes"][n] += 1
+            groupes[frozenset(ds)].append((a["date"], titre, source))
+    # activités communes : mêmes départements, articles parus à moins de 3 jours d'écart
+    acts = []
+    for ds, items in groupes.items():
+        items.sort()
+        paquet = [items[0]]
+        for it in items[1:]:
+            if (it[0] - paquet[-1][0]) > timedelta(days=3):
+                acts.append((ds, paquet))
+                paquet = [it]
+            else:
+                paquet.append(it)
+        acts.append((ds, paquet))
+    acts.sort(key=lambda x: (x[1][0][0], sorted(x[0])))
+    for i, (ds, paquet) in enumerate(acts, 1):
+        lst = sorted(ds)
+        d0 = paquet[0][0]
+        res["activites"].append({
+            "m": i, "date": d0.strftime("%Y-%m-%d"), "date_ar": date_ar(d0), "depts": lst,
+            "noms": " و".join((noms or {}).get(n, str(n)) for n in lst),
+            "couvertures": len(paquet), "nature": "",
+            "titres_pour_redaction": [t for _, t, _ in paquet[:5]]})
+        for n in lst:
+            res["detail"][n].append({"activite": i, "avec": [x for x in lst if x != n], "couvertures": len(paquet)})
+    return res
+
+
 NAV_TITRES = {"fr", "ar", "en", "français", "francais", "english", "عربية", "العربية", "عربي", "المزيد", "اقرأ المزيد",
               "المزيد من الأخبار", "التفاصيل", "تفاصيل", "اتصل بنا", "مواقع", "الرئيسية", "accueil", "plus", "lire la suite",
               "en savoir plus", "voir plus", "suite", "more", "read more", "details", "détails"}
 SITES_ECARTES: dict = {"navigation": [], "listes": [], "deja_vus": [], "vus": set(), "incidents": set()}
 SITES_RELEVES: set = set()   # v2.7 : sites sur lesquels au moins un article a été relevé depuis le début du suivi
 INCIDENT_MIN_SITES = 3    # v2.6 : sites habituellement disponibles en échec au même relevé -> incident de mesure
+SEUIL_ACCES = 98         # v2.9 : problème d'accès = disponibilité globale inférieure à 98 %
 SEUIL_HABITUEL = 0.9      # v2.6 : « habituellement disponible » = en ligne dans au moins 90 % des relevés
 
 
@@ -690,7 +816,7 @@ def bilan_semaine(W, ref, audience, zero, collecte, couv_all, rim_lignes, depot)
     b = {}
     if W < DEBUT_VEILLE:                                   # avant la veille : seuls les abonnés du cas zéro existent
         b["abonnes"] = sum(zero[n] for n in nb_fb) if W == DEBUT_VEILLE - timedelta(days=7) and all(n in zero for n in nb_fb) else NA
-        b.update(posts=NA, prov=NA, final=NA, sites=NA, couv=NA)
+        b.update(posts=NA, prov=NA, final=NA, sites=NA, couv=NA, final_manque=0, couv_communes=0)
         return b
     ab = abonnes_semaine(audience, W)
     ok_ab = [n for n in nb_fb if ab.get(n, {}).get("exact") and entier(ab[n].get("followers")) is not None]
@@ -702,7 +828,10 @@ def bilan_semaine(W, ref, audience, zero, collecte, couv_all, rim_lignes, depot)
     b["posts"] = len(posts) if complet else NAQSA
     mes = [p.get("provisoire") or p.get("derniere") for p in posts]
     b["prov"] = sum(interactions(x) for x in mes if x) if complet else NAQSA
-    b["final"] = sum(interactions(p["consolide"]) for p in posts) if (complet and all(p.get("consolide") for p in posts)) else NAQSA
+    # v2.9 : somme des publications mesurées après six jours, même si certaines ne l'ont pas été (nombre à part)
+    cons_w = [p for p in posts if p.get("consolide")]
+    b["final"] = sum(interactions(p["consolide"]) for p in cons_w) if (complet and (cons_w or not posts)) else NAQSA
+    b["final_manque"] = len(posts) - len(cons_w) if complet else 0
     st = sites(depot, W, W + timedelta(days=7))
     avec_site = [d["n"] for d in ref if d.get("site")]
     if st is None:
@@ -712,7 +841,9 @@ def bilan_semaine(W, ref, audience, zero, collecte, couv_all, rim_lignes, depot)
         couverts = [n for n in avec_site if n in SITES_RELEVES and debut_site.get(n) is not None and (debut_site[n] <= W or methode.get(n) == "rss")
                     and etat_site_semaine(mes_w, n) != "panne"]
         b["sites"] = sum(len(pubs.get(n, [])) for n in avec_site) if len(couverts) == len(avec_site) else NAQSA
-    b["couv"] = sum(reprises_rimnow(rim_lignes, W, W + timedelta(days=7))[0].values())
+    cv_w = couvertures(rim_lignes, W, W + timedelta(days=7))               # v2.9 : chaque article une fois
+    b["couv"] = cv_w["total"]
+    b["couv_communes"] = cv_w["communes_total"]
     return b
 
 
@@ -737,10 +868,15 @@ def valeurs_semaine(W, ref, audience, zero, collecte, couv_all, rim_lignes, depo
     if completes is None:
         completes = pages_completes(couv_all, W)
     st = _sites_cache(depot, W)
-    rim = reprises_rimnow(rim_lignes, W, W + timedelta(days=7))[0]
+    cvw = couvertures(rim_lignes, W, W + timedelta(days=7))               # v2.9
     for d in ref:
         n, v = d["n"], res[d["n"]]
-        v["couvertures"] = rim.get(n, 0)
+        v["couvertures"] = cvw["solo"].get(n, 0)
+        v["couvCommunes"] = cvw["communes"].get(n, 0)
+        m_ab = ab.get(n)
+        if m_ab and m_ab.get("exact") and entier(m_ab.get("followers")) is not None:
+            v["abonnes"] = entier(m_ab.get("followers"))
+        jours_fb_w, jours_site_w, fb_ok, site_ok = set(), set(), not d.get("fb"), not d.get("site")
         if d.get("fb") and n in completes:
             posts = list(fb.get(n, {}).values())
             mes = [x for x in (p.get("provisoire") or p.get("derniere") for p in posts) if x]
@@ -754,16 +890,37 @@ def valeurs_semaine(W, ref, audience, zero, collecte, couv_all, rim_lignes, depo
             if base and mes:
                 v["taux"] = 100 * statistics.median(interactions(x) / base for x in mes)
             cons = [p["consolide"] for p in posts if p.get("consolide")]
-            if len(cons) == len(posts):
+            if cons or not posts:                     # v2.9 : somme des publications mesurées après six jours
                 v["final"] = sum(interactions(x) for x in cons)
+                v["finalManque"] = len(posts) - len(cons)
                 if base and cons:
                     v["tauxFinal"] = 100 * statistics.median(interactions(x) / base for x in cons)
+            fb_ok = True
+            jours_fb_w = {from_iso(p["date_post"]).date() for p in posts if p.get("date_post")}
         if d.get("site") and st is not None:
             pubs, mes_w, debut_site, methode, _, _ = st
             etat = etat_site_semaine(mes_w, n)
             if etat != "redirection" and n in SITES_RELEVES and debut_site.get(n) is not None and (debut_site[n] <= W or methode.get(n) == "rss") and etat == "ok":
                 v["sitePosts"] = len(pubs.get(n, []))
+                jours_site_w = {p["date"].date() for p in pubs.get(n, [])}
+                site_ok = True
+            ms = [x for x in mes_w if x["n"] == n]
+            pt = [x for x in ms if from_iso(x["t"]).hour in (10, 20)]
+            if ms:
+                v["dispo"] = 100 * sum(x["en_ligne"] for x in ms) / len(ms)
+            if pt:
+                v["dispoPointe"] = 100 * sum(x["en_ligne"] for x in pt) / len(pt)
+        if fb_ok and site_ok and (d.get("fb") or d.get("site")):
+            v["joursSans"] = len({(W + timedelta(days=i)).date() for i in range(7)} - jours_fb_w - jours_site_w)
     return res
+
+
+def bilingue(p: dict) -> bool:
+    """v2.9 : article relevé dans ses deux versions, arabe et française."""
+    ls = set()
+    for x in p.get("langues", set()):
+        ls |= set(str(x).split("+"))
+    return {"ar", "fr"} <= ls
 
 
 def cumul(valeurs: list) -> str:
@@ -834,7 +991,12 @@ def main() -> int:
     conseil_reu: dict[str, int] = {}
     regionales: dict[int, int] = {}
     interims: dict[int, int] = {}
-    rimnow, rim_verif = reprises_rimnow(lire_jsonl(dossier / "collecte_rimnow.jsonl"), S, F, conseil_reu, regionales, interims)
+    noms_ref = {d["n"]: d["ar"] for d in ref}
+    CV = couvertures(lire_jsonl(dossier / "collecte_rimnow.jsonl"), S, F, noms_ref)       # v2.9
+    rimnow, rim_verif = CV["solo"], CV["a_verif"]
+    conseil_reu.update(CV["par_reunion"])
+    regionales.update(CV["regionales"])
+    interims.update(CV["interims"])
     par_reunion = []
     for cd in sorted(k for k in conseil_reu if k) + ([""] if "" in conseil_reu else []):
         try:
@@ -846,6 +1008,7 @@ def main() -> int:
 
     depts, limites = [], []
     tot_ab, tot_posts, tot_site, exacts, avf_fb, disparus, non_apparies = 0, 0, 0, 0, 0, 0, 0
+    tot_sans_mesure, tot_bil = 0, 0
     for d in sorted(ref, key=lambda x: x["n"]):
         n = d["n"]
         r = {"n": n, "nom": d["ar"], "reactivite": NAQSA, "synthese_pour_redaction": {}}
@@ -910,11 +1073,13 @@ def main() -> int:
             r["interactionsPrecConsolide"] = r["tauxPrecConsolide"] = NA          # pas de semaine N-1
         elif not pp:
             r["interactionsPrecConsolide"], r["tauxPrecConsolide"] = 0, AUCUN
-        elif len(cons) < len(pp):
-            r["interactionsPrecConsolide"] = r["tauxPrecConsolide"] = NAQSA      # consolidation incomplète
-        else:
+        elif not cons:
+            r["interactionsPrecConsolide"] = r["tauxPrecConsolide"] = NAQSA      # aucune mesure après six jours
+        else:                                     # v2.9 : somme des mesurées, nombre des autres à part
             r["interactionsPrecConsolide"] = milliers(sum(interactions(x) for x in cons))
             r["tauxPrecConsolide"] = pct(100 * statistics.median(interactions(x) / bp for x in cons), 2, False) if bp else NAQSA
+            r["precSansMesure"] = len(pp) - len(cons)
+            tot_sans_mesure += len(pp) - len(cons)
 
         # --- sites
         jours_site = set()
@@ -931,7 +1096,11 @@ def main() -> int:
                 r.update(sitePosts=NA, siteBilingues=NA, siteTitres=[])
             elif couvert:
                 r["sitePosts"] = len(sp)
-                r["siteBilingues"] = NA        # v1.8 : versions AR/FR non appariables de façon fiable
+                r["siteBilingues"] = NA        # v1.8 (maintenu en 2.9) : versions AR/FR non appariables de façon fiable
+                lg = defaultdict(int)
+                for p in sp:
+                    lg["ar+fr" if bilingue(p) else "+".join(sorted(x for x in p["langues"] if x in ("ar", "fr"))) or "inconnue"] += 1
+                r["siteLangues"] = dict(lg)
                 r["siteTitres"] = [p["titre"] for p in sorted(sp, key=lambda p: p["date"]) if p["titre"]][:12]
                 tot_site += len(sp)
                 jours_site = {p["date"].date() for p in sp}
@@ -951,7 +1120,18 @@ def main() -> int:
         else:
             r["joursSans"] = NAQSA
 
-        r["couvertures"] = rimnow.get(n, 0)
+        r["couvertures"] = rimnow.get(n, 0)              # v2.9 : activités propres du secteur
+        r["couvCommunes"] = CV["communes"].get(n, 0)      # v2.9 : activités communes (comptées à part)
+        r["communesDetail"] = CV["detail"].get(n, [])
+        # v2.9 : données pour la rédaction (formes, langues, jours), jamais affichées telles quelles
+        fmt, lgs = defaultdict(int), defaultdict(int)
+        for p in posts.values():
+            e = p.get("enregistrement") or {}
+            fmt[e.get("format") or "inconnu"] += 1
+            lgs[e.get("langue") or "inconnue"] += 1
+        r["pourRedaction"] = {"formatsFb": dict(fmt), "languesFb": dict(lgs),
+                              "joursFb": [JOURS[j.weekday()] for j in sorted(jours_fb)],
+                              "joursSite": [JOURS[j.weekday()] for j in sorted(jours_site)]}
         if n == 6:                                       # v2.1 : sous-ligne des autorités régionales
             r["couvRegionales"] = regionales.get(6, 0)
         if interims.get(n):                              # v2.2 : sous-ligne de l'intérim
@@ -964,8 +1144,8 @@ def main() -> int:
     if st is not None:
         _, mesures, _, _, frontiere_sites, sv = st
         heures = len({m["t"][:13] for m in mesures})
-        dispo["resume"] = (f"أُجري الرصد خلال {heures} ساعة من أصل 168 ساعة في الأسبوع؛ "
-                           f"وتُحسب الإتاحة في أوقات الذروة من قياسات الساعة العاشرة صباحا والثامنة مساء.")
+        dispo["resume"] = f"شمل القياس في هذا العدد {accord(heures, 'ساعة واحدة', 'ساعتين', 'ساعات', 'ساعة', 'ساعة')} من أصل 168 ساعة في الأسبوع."
+        dispo["heures"] = heures
         for d in sorted(ref, key=lambda x: x["n"]):
             n = d["n"]
             if not d.get("site"):
@@ -978,27 +1158,31 @@ def main() -> int:
             certs = [m["certificat"] for m in ms if (m.get("certificat") or {}).get("https")]
             c = certs[-1] if certs else None
             if c and c.get("valide"):
-                cert = c["expire"][:10]
+                cert = "-".join(reversed(c["expire"][:10].split("-")))          # v2.9 : JJ-MM-AAAA
             elif c:
                 cert = "غير صالحة"
             elif any(m["en_ligne"] for m in ms) and str(d["site"]).startswith("http://"):
                 cert = "لا HTTPS"
             else:
                 cert = "-"
+            # v2.9 : « صيانة » ; « أعطال » sous 98 % ; « انقطاع عابر » de 98 % à moins de 100 %
             anom = []
-            pannes = sorted({str(m.get("code") or m.get("erreur")) for m in ms if not m["en_ligne"]})
+            taux_g = 100 * len(up) / len(ms) if ms else None
             if any(m.get("erreur") == "page de maintenance" for m in ms):
-                anom.append("صفحة صيانة")
-            k_p = sum(1 for m in ms if not m["en_ligne"]
-                      and str(m.get("code") or m.get("erreur")) not in ("200", "page de maintenance"))
-            if k_p:                                                     # v2.6 : nombre de relevés en échec
-                anom.append(nb_pannes(k_p))
+                anom.append("صيانة")
+            elif taux_g is not None and taux_g < SEUIL_ACCES:
+                anom.append("أعطال")
+            elif taux_g is not None and taux_g < 100:
+                anom.append("انقطاع عابر")
+            if cert == "غير صالحة":
+                anom.append("شهادة غير صالحة")
             redir = sorted({m["redirige_vers"] for m in ms if m.get("redirige_vers")})
             if redir:
                 anom.append("يحيل إلى " + "، ".join(redir))
             dispo["lignes"].append({
                 "n": n, "nom": d["ar"], "site": str(d["site"]).split("://")[-1].removeprefix("www.").rstrip("/"),
-                "releves": len(ms),
+                "releves": len({m["t"][:13] for m in ms}),                  # v2.9 : heures mesurées
+                "probleme_acces": bool(ms) and 100 * len(up) / len(ms) < SEUIL_ACCES,
                 "globale": taux_dispo(len(up), len(ms)) if ms else "غير مقيس",
                 "pointe": taux_dispo(sum(m["en_ligne"] for m in pt), len(pt)) if pt else "غير مقيس",
                 "temps": (f"{sum(m['secondes'] for m in up) / len(up):.1f}".replace(".", ",") + " ث") if up else "-",
@@ -1058,12 +1242,15 @@ def main() -> int:
     bS, b1, b2 = B[S], B[Sm1], B[Sm1 - timedelta(days=7)]
     evo = [
         {"cle": "abonnes", "libelle": "مجموع متابعي الصفحات القطاعية على فيسبوك، مقيسا يوم الجمعة نحو الساعة 04:00", "S": affiche(bS["abonnes"]), "S1": affiche(b1["abonnes"]),
-         **evolution(bS["abonnes"], b1["abonnes"])},
+         **evolution(bS["abonnes"], b1["abonnes"]),
+         "dpct": (pct(100 * (bS["abonnes"] - b1["abonnes"]) / b1["abonnes"], 2)
+                  if isinstance(bS["abonnes"], int) and isinstance(b1["abonnes"], int) and b1["abonnes"] else NA)},
         {"cle": "posts", "libelle": "عدد منشورات الصفحات القطاعية على فيسبوك", "S": affiche(bS["posts"]), "S1": affiche(b1["posts"]), **evolution(bS["posts"], b1["posts"])},
         {"cle": "prov", "libelle": "إجمالي التفاعلات المؤقتة مع هذه المنشورات، مقيسة يوم الجمعة نحو الساعة 04:00", "S": affiche(bS["prov"]), "S1": affiche(b1["prov"]),
          **evolution(bS["prov"], b1["prov"])},
         {"cle": "final", "libelle": "إجمالي التفاعلات النهائية مع منشورات الأسبوع السابق على فيسبوك", "S": affiche(b1["final"]),
-         "S1": affiche(b2["final"]), **evolution(b1["final"], b2["final"])},
+         "S1": affiche(b2["final"]), **evolution(b1["final"], b2["final"]),
+         "sans_mesure": b1.get("final_manque", 0), "sans_mesure_S1": b2.get("final_manque", 0)},
         {"cle": "sites", "libelle": "عدد المنشورات الجديدة على المواقع الإلكترونية للقطاعات", "S": affiche(bS["sites"]), "S1": affiche(b1["sites"]),
          **evolution(bS["sites"], b1["sites"])},
         {"cle": "couv", "libelle": "عدد التغطيات على المواقع الإخبارية الموريتانية الخاصة", "S": affiche(bS["couv"]), "S1": affiche(b1["couv"]),
@@ -1091,20 +1278,37 @@ def main() -> int:
         return f"{sum(1 for n_, x in vals.items() if x is False and n_ not in exception)} من أصل {len(nb_fb_l)}"
     avec_site = [d for d in ref if d.get("site")]
     hote = lambda u: str(u).split("://")[-1].split("/")[0].lower()
-    if st is not None:
-        pb = sum(1 for l in dispo["lignes"] if l["site"] != "لا موقع" and (
-            l["globale"] not in ("100%", "غير مقيس") or l["pointe"] not in ("100%", "غير مقيس") or l["anomalies"] != "-" or l["certificat"] in ("غير صالحة", "لا HTTPS")))
+    if st is not None:                             # v2.9 : disponibilité globale inférieure à 98 %
+        pb = sum(1 for l in dispo["lignes"] if l.get("probleme_acces"))
         acces = f"{pb} من أصل {len(avec_site)}"
     else:
-        acces = NAQSA
+        pb, acces = None, NAQSA
     structure = [
         {"libelle": "عدد صفحات فيسبوك القطاعية غير الموثقة بالشارة الزرقاء", "valeur": compte_fb("verifie")},
-        {"libelle": "عدد صفحات فيسبوك القطاعية التي تحمل اسما مغايرا للتسمية الرسمية للقطاع (باستثناء «تآزر»)", "valeur": compte_fb("nom_conforme", (30,))},
+        {"libelle": "عدد صفحات فيسبوك القطاعية التي تحمل اسما مغايرا للتسمية الرسمية للقطاع", "valeur": compte_fb("nom_conforme")},
         {"libelle": "عدد القطاعات التي لا تملك موقعا إلكترونيا مؤسسيا", "valeur": f"{len(ref) - len(avec_site)} من أصل {len(ref)}"},
-        {"libelle": "عدد المواقع الإلكترونية للقطاعات التي تواجه مشكلة إتاحة، أيا كانت", "valeur": acces},
+        {"libelle": "عدد المواقع الإلكترونية للقطاعات التي تقل نسبة إتاحتها الإجمالية عن 98%", "valeur": acces},
         {"libelle": "عدد المواقع الإلكترونية للقطاعات الواقعة خارج النطاق الحكومي «gov.mr»\u200f",
          "valeur": f"{sum(1 for d in avec_site if not hote(d['site']).endswith('.gov.mr'))} من أصل {len(avec_site)}"},
     ]
+
+    # --- v2.9 : chiffres du résumé en points clés
+    nbp = [r["nbPosts"] for r in depts if isinstance(r.get("nbPosts"), int)]
+    vals_v = compte_fb("verifie")
+    vals_n = compte_fb("nom_conforme")
+    structure_chiffres = {
+        "pages": len(nb_fb_l),
+        "non_verifiees": int(vals_v.split()[0]) if vals_v != NAQSA else None,
+        "nom_different": int(vals_n.split()[0]) if vals_n != NAQSA else None,
+        "secteurs": len(ref), "sans_site": len(ref) - len(avec_site), "sites": len(avec_site),
+        "hors_gov": sum(1 for d in avec_site if not hote(d["site"]).endswith(".gov.mr")),
+        "acces": pb}
+    totaux_plus = {
+        "moyenne_posts": (f"{tot_posts / len(nb_fb_l):.1f}".replace(".", ",") if len(nbp) == len(nb_fb_l) and nb_fb_l else NAQSA),
+        "pages_sans_post": sum(1 for x in nbp if x == 0), "pages_un_post": sum(1 for x in nbp if x == 1),
+        "posts_sites_bilingues": NA, "couv_total": CV["total"], "couv_communes": CV["communes_total"],
+        "nb_activites": len(CV["activites"]), "final_sans_mesure": tot_sans_mesure,
+        "sites_mesures": sum(1 for r in depts if isinstance(r.get("sitePosts"), int))}
 
     # --- v2.8 : heure réelle des relevés d'abonnés (semaine S et S-7)
     def heure_mediane(ab):
@@ -1121,10 +1325,15 @@ def main() -> int:
                  f"وفي الأسبوع السابق نحو الساعة {hh(h1)}؛ فتشمل الفوارق المذكورة أعلاه سبعة أيام و"
                  + accord(ecart_h, "ساعة واحدة", "ساعتين", "ساعات", "ساعة", "ساعة") + " تقريبا.")
     out = {"numero": str(numero), "avertissement_horaire": avert, "reference": f"{numero:04d}", "emission": F.strftime("%d/%m/%Y"),
-           "suivant": {"numero": str(numero + 1), "du": date_ar(F), "au": date_ar(F + timedelta(days=6))}, "du": date_ar(S), "au": date_ar(F - timedelta(days=1)),
+           "suivant": {"numero": str(numero + 1), "du": date_ar(F), "au": date_ar(F + timedelta(days=6)),
+                       "du_court": date_ar(F, F.year != (F + timedelta(days=6)).year)}, "du": date_ar(S), "au": date_ar(F - timedelta(days=1)),
            "حصر": date_ar(F) + "، الساعة 00:05", "semaine_debut": S.strftime("%Y-%m-%d"),
            "totaux": {"abonnes_exacts": milliers(tot_ab), "pages_exactes": exacts, "posts_fb": tot_posts,
-                      "posts_sites": tot_site, "reprises_rimnow": sum(rimnow.values())},
+                      "posts_sites": tot_site, "reprises_rimnow": CV["total"], **totaux_plus},
+           "structure_chiffres": structure_chiffres, "activites": CV["activites"], "contenu": "",
+           "emission_ar": date_ar(F), "base_ecarts": BASE_ECARTS.strftime("%d/%m"),
+           "base_du": date_ar(BASE_ECARTS, False), "base_au": date_ar(BASE_ECARTS + timedelta(days=6)),
+           "prec_du": date_ar(Sm1, Sm1.year != (S - timedelta(days=1)).year), "prec_au": date_ar(S - timedelta(days=1)),
            "conseil": {"n": 0, "nom": "الاجتماع الأسبوعي لمجلس الوزراء", "couvertures": rimnow.get(0, 0), "par_reunion": par_reunion},
            "synthese": [], "evolution": evo, "structure": structure, "version_calculs": VERSION, "depts": depts, "disponibilite": dispo, "couverture": couverture, "limites": limites}
     # --- v2.4 : variations hebdomadaires par département (fiches)
@@ -1149,6 +1358,49 @@ def main() -> int:
         if r.get("tauxPrecConsolide") not in (NA, AUCUN):
             r["tauxConsolideDelta"] = variation_points(a1.get("tauxFinal"), a2.get("tauxFinal"), av2)
         r["variations"] = var
+    # --- v2.9 : écarts avec la semaine précédente et avec la semaine de base (fiches)
+    Vb = valeurs_semaine(BASE_ECARTS, ref, audience, zero, collecte, couv_all, rim_lignes, depot, None, ids) \
+        if BASE_ECARTS < S else None
+    def e_ent(a, b):
+        return (signe_entier(a - b) if a != b else "0") if isinstance(a, int) and isinstance(b, int) else NAQSA
+    def e_pts(a, b, dec=2):
+        if not (isinstance(a, (int, float)) and isinstance(b, (int, float))):
+            return NAQSA
+        x = round(float(f"{a:.{dec}f}") - float(f"{b:.{dec}f}"), dec)
+        t = f"{abs(x):.{dec}f}".replace(".", ",")
+        return ("+" if x > 0 else "−") + t if x != 0 else t
+    def ecarts(r, a, b, a_fin, b_fin):
+        if b is None:
+            return {k: NA for k in ("abonnes", "nbPosts", "sitePosts", "siteBilingues", "joursSans", "final",
+                                    "tauxFinal", "couvertures", "couvCommunes", "dispo")}
+        e = {}
+        ab_a, ab_b = a.get("abonnes"), b.get("abonnes")
+        e["abonnes"] = pct(100 * (ab_a - ab_b) / ab_b, 2) if isinstance(ab_a, int) and isinstance(ab_b, int) and ab_b else NAQSA
+        for k in ("nbPosts", "sitePosts", "joursSans", "couvertures", "couvCommunes"):
+            e[k] = e_ent(a.get(k), b.get(k))
+        e["siteBilingues"] = NA
+        e["final"] = e_ent(a_fin.get("final"), b_fin.get("final"))
+        e["tauxFinal"] = e_pts(a_fin.get("tauxFinal"), b_fin.get("tauxFinal"))
+        g, pt_ = e_pts(a.get("dispo"), b.get("dispo"), 1), e_pts(a.get("dispoPointe"), b.get("dispoPointe"), 1)
+        e["dispo"] = NAQSA if NAQSA in (g, pt_) else f"{g} / {pt_}"
+        if r.get("nbPosts") == NA:
+            for k in ("nbPosts", "final", "tauxFinal"):
+                e[k] = NA
+        if r.get("sitePosts") == NA:
+            for k in ("sitePosts", "siteBilingues"):
+                e[k] = NA
+        if r.get("dispoGlobale") == "لا موقع":
+            e["dispo"] = NA
+        if r.get("tauxPrecConsolide") == AUCUN:
+            e["tauxFinal"] = NA
+        return e
+    for r in depts:
+        n_ = r["n"]
+        r["ecartsSemaine"] = ecarts(r, V0[n_], V1[n_], V1[n_], V2[n_])
+        r["ecartsSemaine"]["abonnes"] = (f"{r['abDeltaAbs']} ({r['abDeltaPct']})"
+                                         if r.get("abDeltaAbs") not in (None, NAQSA) else NAQSA)
+        r["ecartsBase"] = ecarts(r, V0[n_], Vb[n_] if Vb else None, V1[n_], Vb[n_] if Vb else {})
+
     # --- v2.5 : cumuls depuis le début de la veille (fiches)
     VW = {S: V0, Sm1: V1, Sm2: V2}
     semaines, w = [], DEBUT_VEILLE
