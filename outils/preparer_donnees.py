@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """
-Calculs FIGÉS du rapport hebdomadaire (version 3.0, 02/01/2027).
+Calculs FIGÉS du rapport hebdomadaire (version 3.1, 02/01/2027).
+
+3.1 : LANGUES FACEBOOK. Dans "pourRedaction", une publication dont le champ langue est vide ("" : la page n'a
+écrit aucun texte) n'est plus comptée sous « inconnue » dans "languesFb" : elle est comptée à part dans
+"sansTexteFb". "languesFb" ne contient plus que ar, fr, ar+fr et inconnue (langue non relevée ou illisible).
+Aucun autre calcul ne change ; generer_rapport.js n'utilise pas ces champs.
 
 3.0 : (1) COMITÉS MINISTÉRIELS présidés par le Premier ministre : comptés pour la Primature seule (règle 2.9
 inchangée) et, en plus, dans "couvComites" du département 1 (sous-ligne « منها لجان وزارية » du tableau comparatif,
@@ -131,7 +136,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-VERSION = "3.0"
+VERSION = "3.1"
 COMITES_MARQUES_DEPUIS = datetime(2027, 1, 2, tzinfo=timezone.utc)   # v3.0 : comités marqués par la veille
 BASE_ECARTS = datetime(2026, 12, 4, tzinfo=timezone.utc)   # v2.9 : semaine de base des écarts cumulés
 JOURS = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
@@ -1150,11 +1155,16 @@ def main() -> int:
         r["communesDetail"] = CV["detail"].get(n, [])
         # v2.9 : données pour la rédaction (formes, langues, jours), jamais affichées telles quelles
         fmt, lgs = defaultdict(int), defaultdict(int)
+        sans_texte = 0
         for p in posts.values():
             e = p.get("enregistrement") or {}
             fmt[e.get("format") or "inconnu"] += 1
-            lgs[e.get("langue") or "inconnue"] += 1
-        r["pourRedaction"] = {"formatsFb": dict(fmt), "languesFb": dict(lgs),
+            lg = e.get("langue")
+            if lg == "":                                 # v3.1 : publication sans texte de la page,
+                sans_texte += 1                          # ni arabe, ni française, ni bilingue
+            else:                                        # champ absent ou illisible : non relevée
+                lgs[lg or "inconnue"] += 1
+        r["pourRedaction"] = {"formatsFb": dict(fmt), "languesFb": dict(lgs), "sansTexteFb": sans_texte,
                               "joursFb": [JOURS[j.weekday()] for j in sorted(jours_fb)],
                               "joursSite": [JOURS[j.weekday()] for j in sorted(jours_site)]}
         if n == PRIMATURE:                               # v3.0 : sous-ligne des comités ministériels
