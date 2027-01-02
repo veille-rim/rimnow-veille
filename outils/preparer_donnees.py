@@ -1,6 +1,16 @@
 #!/usr/bin/env python3
 """
-Calculs FIGÉS du rapport hebdomadaire (version 2.9, 01/01/2027).
+Calculs FIGÉS du rapport hebdomadaire (version 3.0, 02/01/2027).
+
+3.0 : (1) COMITÉS MINISTÉRIELS présidés par le Premier ministre : comptés pour la Primature seule (règle 2.9
+inchangée) et, en plus, dans "couvComites" du département 1 (sous-ligne « منها لجان وزارية » du tableau comparatif,
+generer_rapport.js 3.18). Un article est un comité s'il porte "comite_ministeriel": true (veille de la presse en
+ligne à partir du 02/01/2027) ; pour les articles publiés avant COMITES_MARQUES_DEPUIS, un article rattaché à la
+Primature et à au moins un autre secteur est tenu pour un comité. (2) ACTIVITÉS DISTINCTES dans un même titre
+("activites_distinctes": true sur une ligne) : comptées comme activités propres de chaque secteur cité, jamais comme
+activité commune ; l'article reste compté une fois dans le total. (3) NOMS DE PAGES : Taazour (n°30) est compté parmi
+les pages dont le nom diffère du nom officiel complet, quelle que soit la valeur écrite par la capture.
+Les autres chiffres ne changent pas.
 
 2.9 : structure du rapport n°5 validé par l'utilisateur (01/01/2027), pour generer_rapport.js 3.17.
 (1) COUVERTURES : chaque article (même titre, même source) est compté une seule fois ; un article rattaché à
@@ -121,7 +131,8 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-VERSION = "2.9"
+VERSION = "3.0"
+COMITES_MARQUES_DEPUIS = datetime(2027, 1, 2, tzinfo=timezone.utc)   # v3.0 : comités marqués par la veille
 BASE_ECARTS = datetime(2026, 12, 4, tzinfo=timezone.utc)   # v2.9 : semaine de base des écarts cumulés
 JOURS = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
 UTC = timezone.utc
@@ -530,6 +541,7 @@ def reprises_rimnow(lignes: list[dict], debut: datetime, fin: datetime, par_reun
 
 
 PRIMATURE = 1
+TAAZOUR = 30
 
 
 def couvertures(lignes: list[dict], debut: datetime, fin: datetime, noms: dict | None = None) -> dict:
@@ -543,8 +555,13 @@ def couvertures(lignes: list[dict], debut: datetime, fin: datetime, noms: dict |
          une seule fois dans le total et dans le tableau des activités communes.
     Un article rattaché à un seul département est une couverture de ses activités propres (solo)."""
     annules, marques, marques_int = set(), set(), set()
+    comites, distinctes = set(), set()                  # v3.0 : clés (titre, source)
     for l in lignes:
         n_ = dept_de(l)
+        if l.get("comite_ministeriel") is True and n_ is not None:
+            comites.add(_cle_rim(n_, l)[1:])
+        if l.get("activites_distinctes") is True and n_ is not None:
+            distinctes.add(_cle_rim(n_, l)[1:])
         if l.get("annule") is True and n_ is not None:
             annules.add(_cle_rim(n_, l))
         if l.get("autorite_regionale") is True and n_ is not None:
@@ -581,7 +598,7 @@ def couvertures(lignes: list[dict], debut: datetime, fin: datetime, noms: dict |
             a["conseil_du"] = str(l.get("conseil_du"))[:10]
         a["a_verifier"] = a["a_verifier"] or bool(l.get("a_verifier"))
     res = {"solo": defaultdict(int), "communes": defaultdict(int), "total": 0, "communes_total": 0,
-           "par_reunion": {}, "regionales": defaultdict(int), "interims": defaultdict(int), "a_verif": 0,
+           "par_reunion": {}, "regionales": defaultdict(int), "comites": 0, "interims": defaultdict(int), "a_verif": 0,
            "activites": [], "detail": defaultdict(list)}
     groupes: dict[frozenset, list] = defaultdict(list)
     for (titre, source), a in art.items():
@@ -596,11 +613,19 @@ def couvertures(lignes: list[dict], debut: datetime, fin: datetime, noms: dict |
             n = min(int_)
             res["solo"][n] += 1
             res["interims"][n] += 1
+        elif (titre, source) in distinctes:          # v3.0 : activités distinctes -> propres à chaque secteur
+            for n in ds:
+                res["solo"][n] += 1
+                if (n, titre, source) in marques:
+                    res["regionales"][n] += 1
         elif len(ds) == 1 or PRIMATURE in ds:
             n = PRIMATURE if PRIMATURE in ds else next(iter(ds))
             res["solo"][n] += 1
             if (n, titre, source) in marques:
                 res["regionales"][n] += 1
+            if n == PRIMATURE and ((titre, source) in comites
+                                   or (len(ds) > 1 and a["date"] < COMITES_MARQUES_DEPUIS)):
+                res["comites"] += 1                   # v3.0 : sous-ligne « منها لجان وزارية »
         else:
             res["communes_total"] += 1
             for n in ds:
@@ -1132,6 +1157,8 @@ def main() -> int:
         r["pourRedaction"] = {"formatsFb": dict(fmt), "languesFb": dict(lgs),
                               "joursFb": [JOURS[j.weekday()] for j in sorted(jours_fb)],
                               "joursSite": [JOURS[j.weekday()] for j in sorted(jours_site)]}
+        if n == PRIMATURE:                               # v3.0 : sous-ligne des comités ministériels
+            r["couvComites"] = CV["comites"]
         if n == 6:                                       # v2.1 : sous-ligne des autorités régionales
             r["couvRegionales"] = regionales.get(6, 0)
         if interims.get(n):                              # v2.2 : sous-ligne de l'intérim
@@ -1273,6 +1300,8 @@ def main() -> int:
                 vals[n_] = l[champ]
             elif champ in releves.get(n_, {}):
                 vals[n_] = releves[n_][champ]
+            if champ == "nom_conforme" and n_ == TAAZOUR and n_ in vals:
+                vals[n_] = False                   # v3.0 : nom de page différent du nom officiel complet
         if len(vals) < len(nb_fb_l):
             return NAQSA
         return f"{sum(1 for n_, x in vals.items() if x is False and n_ not in exception)} من أصل {len(nb_fb_l)}"
